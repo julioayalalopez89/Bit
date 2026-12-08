@@ -1,0 +1,93 @@
+# Bit — Project notes
+
+Last updated: 2026-12-07
+
+## What Bit is
+A Tamagotchi-style AI that learns only from what the player teaches it. It lives in a 3D world made of 0s and 1s, is born in an empty void, and the world builds itself as Bit learns. Its **soul** (knowledge, personality, memories) is a local JSON file that is independent of any game, so it can later move into:
+1. **Stage 1 — Bit** (this game)
+2. **Stage 2 — RoboWar**, the Unity arena game (repo AutoMataArenaV2, folder `game/`)
+3. **Stage 3 — a real Raspberry Pi robot** (Python reads the same soul file)
+
+## Where things are
+- **Repo:** https://github.com/julioayalalopez89/Bit (public, branch `main`)
+- **Local copy:** `D:\GITHUB\activos\Bit`
+- **Design doc:** `docs/design.md` (v0.3)
+- **Soul file format:** `docs/soul-format.md`
+- **Step checklist:** `README.md`
+- **Unity setup steps:** `game/README.md`
+
+## Key decisions (and why)
+| Decision | Why |
+|---|---|
+| Start simple: one Tamagotchi game first, then RoboWar, then the real robot | Small enough to finish as a solo developer |
+| The soul file is independent of any game ("each game is just a body") | So the same AI can move between games and the real robot |
+| No AI model (LLM) in v1; learning = weighted word associations + trait/behavior weights | Local, simple, explainable, easy to save. An LLM can be added later that *reads* the soul |
+| Bit never dies; absence becomes a memory | The soul must survive to travel to future games |
+| Growth is based on knowledge, not time (Bit → Nibble → Byte → Kilobyte at 5/20/50 words) | Rewards teaching |
+| Visual style: everything drawn with 0s and 1s | Strong identity, Bit is literally made of data, simple for a solo dev |
+| 3D world with depth, camera orbit, drag to rotate, 3D transitions | Gives depth to the binary world |
+| Signature effect: evolution morph (glyphs explode and reassemble) | The memorable moment of the game |
+| Bit is born in a void: no floor, nothing ordinary. Only the data field, Bit and one orb | The start must feel strange and special; the world is a visible reward for teaching |
+| The floor assembles from falling bits at Nibble; more objects at Byte and Kilobyte | The world grows with Bit's knowledge |
+| Game logic stays 2D and grid-based; only the renderer is 3D | Keeps Stage 1 small and the logic reusable |
+| Glyphs = GPU-instanced billboard quads with a 2-glyph atlas, not TextMeshPro objects | Thousands of TextMeshPro objects would be too slow |
+| Safe saves: atomic writes, last 10 backups, recovery from corrupt files, refuse newer schema | A lost save means a lost AI |
+| Soul code has no UnityEngine dependency (except SoulKeeper.cs) | So it can be tested with `dotnet` and reused in other programs |
+| Unity URP, C# 9 max, same folder layout as RoboWar (`game/Assets/_Project/...`) | Consistency between projects; Unity compatibility |
+
+## Status
+- [x] **Step 1: soul core** — `SoulData.cs`, `SoulRules.cs`, `SoulStore.cs`, `SoulKeeper.cs` + 24 tests (all passing). Committed and pushed.
+- [ ] **Step 2: Unity project + SoulKeeper in a scene** — Julio creates the Universal 3D (URP) project and runs the checks below.
+- [ ] Step 3: glyph renderer (3D 0/1 billboards, data field)
+- [ ] Step 4: Bit + the orb in the void, orbit camera
+- [ ] Step 5: teaching UI (click + type), praise/correct
+- [ ] Step 6: action loop
+- [ ] Step 7: Bit → Nibble morph + floor assembling
+
+## How to test Step 1 and Step 2
+**Logic tests (no Unity):**
+```
+winget install Microsoft.DotNet.SDK.8     (only if dotnet --version fails)
+cd D:\GITHUB\activos\Bit\tests\SoulCore.Tests
+dotnet run                                 → expect "24 passed, 0 failed"
+```
+**Soul in Unity:**
+1. Set up the project (`game/README.md`), install `com.unity.nuget.newtonsoft-json`, no red errors in the Console.
+2. Empty GameObject `SoulKeeper` + SoulKeeper component → Play → Console: `[Soul] Bit (Bit) loaded from ...`
+3. `soul.json` exists in `AppData\LocalLow\...\soul\` with a `born` memory.
+4. Play again → same `born` date (same soul).
+5. Recovery: play twice, close Unity, break `soul.json`, play → warning, `soul.corrupt-*.json` kept, Bit loaded from backup.
+
+## Pending / open questions
+- Which Unity version Julio uses (same as RoboWar?)
+- Add labels `claude-ready` and `needs-julio` to the Bit repo, create issues for Steps 2–7 on project board #10, add Bit to `PROYECTOS.md`
+- Later: name for the orb? What Bit says at the Bit stage (beeps/binary)?
+
+## Visual references
+- Palette: background #07110B, dim #1D4A2C, medium #3F8F5A, bright #9DFFBD
+- Stage masks (`#` = body, space = gap):
+```
+Bit:       #
+
+Nibble:     ###
+           #####
+           #####
+            ###
+
+Byte:        #####
+            #######
+           ##  #  ##
+           #########
+            #######
+             #   #
+
+Kilobyte:      #
+               #
+            #######
+           #  # #  #
+           #########
+           ## ### ##
+            #######
+             ## ##
+             #   #
+```

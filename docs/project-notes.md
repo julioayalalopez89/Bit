@@ -1,6 +1,6 @@
 # Bit — Project notes
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 ## What Bit is
 A Tamagotchi-style AI that learns only from what the player teaches it. It lives in a 3D world made of 0s and 1s, is born in an empty void, and the world builds itself as Bit learns. Its **soul** (knowledge, personality, memories) is a local JSON file that is independent of any game, so it can later move into:
@@ -33,11 +33,11 @@ A Tamagotchi-style AI that learns only from what the player teaches it. It lives
 | Glyphs = GPU-instanced billboard quads with a 2-glyph atlas, not TextMeshPro objects | Thousands of TextMeshPro objects would be too slow |
 | Safe saves: atomic writes, last 10 backups, recovery from corrupt files, refuse newer schema | A lost save means a lost AI |
 | Soul code has no UnityEngine dependency (except SoulKeeper.cs) | So it can be tested with `dotnet` and reused in other programs |
-| Unity URP, C# 9 max, same folder layout as RoboWar (`game/Assets/_Project/...`) | Consistency between projects; Unity compatibility |
+| Unity 6 (6000.5.4f1) URP, C# 9 max, same folder layout as RoboWar (`game/Assets/_Project/...`) | Consistency between projects; Unity compatibility |
 
 ## Status
 - [x] **Step 1: soul core** — `SoulData.cs`, `SoulRules.cs`, `SoulStore.cs`, `SoulKeeper.cs` + 24 tests (all passing). Committed and pushed.
-- [ ] **Step 2: Unity project + SoulKeeper in a scene** — Julio creates the Universal 3D (URP) project and runs the checks below.
+- [x] **Step 2: Unity project + SoulKeeper in a scene** — Unity 6000.5.4f1 URP project in `game/`, Newtonsoft JSON 3.2.2. SoulKeeper loads and saves the soul in Play mode. To do: set Product Name `Bit` and Company Name in Player settings (still `My project (4)` / `DefaultCompany`); changing them later moves the save folder and starts a new soul.
 - [ ] Step 3: glyph renderer (3D 0/1 billboards, data field)
 - [ ] Step 4: Bit + the orb in the void, orbit camera
 - [ ] Step 5: teaching UI (click + type), praise/correct
@@ -59,7 +59,6 @@ dotnet run                                 → expect "24 passed, 0 failed"
 5. Recovery: play twice, close Unity, break `soul.json`, play → warning, `soul.corrupt-*.json` kept, Bit loaded from backup.
 
 ## Pending / open questions
-- Which Unity version Julio uses (same as RoboWar?)
 - Add labels `claude-ready` and `needs-julio` to the Bit repo, create issues for Steps 2–7 on project board #10, add Bit to `PROYECTOS.md`
 - Later: name for the orb? What Bit says at the Bit stage (beeps/binary)?
 

@@ -34,11 +34,14 @@ A Tamagotchi-style AI that learns only from what the player teaches it. It lives
 | Safe saves: atomic writes, last 10 backups, recovery from corrupt files, refuse newer schema | A lost save means a lost AI |
 | Soul code has no UnityEngine dependency (except SoulKeeper.cs) | So it can be tested with `dotnet` and reused in other programs |
 | Unity 6 (6000.5.4f1) URP, C# 9 max, same folder layout as RoboWar (`game/Assets/_Project/...`) | Consistency between projects; Unity compatibility |
+| Glyphs drawn with `Graphics.RenderPrimitives` + a StructuredBuffer of instance data; billboard, drift, flip and depth fade done in the shader | One draw call for thousands of glyphs; no GameObject or mesh per glyph |
+| Glyph atlas (0 and 1, 5x7 pixels, point filter) is generated in code (`GlyphAtlas.cs`) | No image file to import or keep in sync; crisp pixel look |
+| Glyphs use additive blending (no depth write) | They glow on the dark background and need no sorting |
 
 ## Status
 - [x] **Step 1: soul core** — `SoulData.cs`, `SoulRules.cs`, `SoulStore.cs`, `SoulKeeper.cs` + 24 tests (all passing). Committed and pushed.
 - [x] **Step 2: Unity project + SoulKeeper in a scene** — Unity 6000.5.4f1 URP project in `game/`, Newtonsoft JSON 3.2.2. SoulKeeper loads and saves the soul in Play mode. To do: set Product Name `Bit` and Company Name in Player settings (still `My project (4)` / `DefaultCompany`); changing them later moves the save folder and starts a new soul.
-- [ ] Step 3: glyph renderer (3D 0/1 billboards, data field)
+- [x] **Step 3: glyph renderer** — `Scripts/World/GlyphRenderer.cs`, `GlyphAtlas.cs`, `DataField.cs`, `Art/Shaders/Glyph.shader`. Tested by Julio in Unity: DataField object in Void shows the flickering 0/1 field.
 - [ ] Step 4: Bit + the orb in the void, orbit camera
 - [ ] Step 5: teaching UI (click + type), praise/correct
 - [ ] Step 6: action loop

@@ -34,7 +34,7 @@ dotnet run
 
 - [x] Step 1: soul core (data, rules, save/load, backups) + tests
 - [x] Step 2: Unity project + SoulKeeper in a scene
-- [ ] Step 3: glyph renderer (3D 0/1 billboards, data field)
+- [x] Step 3: glyph renderer (3D 0/1 billboards, data field)
 - [ ] Step 4: Bit + the orb in the void, orbit camera
 - [ ] Step 5: teaching UI (click + type), praise/correct
 - [ ] Step 6: action loop

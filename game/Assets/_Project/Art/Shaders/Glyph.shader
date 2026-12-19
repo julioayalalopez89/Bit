@@ -1,11 +1,19 @@
-// Draws 0/1 glyphs as camera-facing quads, one instance per glyph.
-// Instance data comes from a StructuredBuffer filled by GlyphRenderer.cs.
+// Draws 0/1 glyphs as camera-facing quads.
+// GlyphRenderer.cs bakes all glyphs into one mesh: 4 vertices per glyph, all at the glyph's center,
+// with the glyph's data in the UVs. The vertex shader spreads each quad toward the camera (billboard),
+// so it works on every target: PC, WebGL2 and Android (no storage buffers needed).
 // Additive blend: glyphs glow on the dark background and need no sorting.
 Shader "Bit/Glyph"
 {
     Properties
     {
         _MainTex ("Glyph atlas (0 | 1)", 2D) = "white" {}
+        _Color ("Color", Color) = (0.322, 0.157, 0.565, 1)
+        _HueVariation ("Hue variation", Range(0, 0.5)) = 0.1
+        _FadeNear ("Fade near", Float) = 6
+        _FadeFar ("Fade far", Float) = 45
+        _Drift ("Drift", Float) = 0.2
+        _FlipRate ("Flip rate", Float) = 0.4
     }
     SubShader
     {
@@ -22,30 +30,27 @@ Shader "Bit/Glyph"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma target 4.5
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
-            // Must match GlyphInstance in GlyphRenderer.cs (8 floats).
-            struct Glyph
-            {
-                float3 position;   // local to the renderer's transform
-                float size;        // world units
-                float glyph;       // 0 or 1
-                float brightness;  // multiplies _Color
-                float phase;       // 0..1, random per glyph
-                float flicker;     // 0..1, how restless this glyph is
-            };
-
-            StructuredBuffer<Glyph> _Glyphs;
-            float4x4 _LocalToWorld;
-            float4 _Color;
-            float _FadeNear;
-            float _FadeFar;
-            float _Drift;
-            float _FlipRate;
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _Color;
+                float _HueVariation;
+                float _FadeNear;
+                float _FadeFar;
+                float _Drift;
+                float _FlipRate;
+            CBUFFER_END
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;  // glyph center (same for all 4 corners)
+                float4 data0 : TEXCOORD0;      // corner.x, corner.y, size, glyph (0/1)
+                float4 data1 : TEXCOORD1;      // brightness, phase, flicker, unused
+            };
 
             struct Varyings
             {
@@ -54,47 +59,51 @@ Shader "Bit/Glyph"
                 float3 color : TEXCOORD1;
             };
 
-            static const float2 Corners[6] =
-            {
-                float2(-0.5, -0.5), float2(0.5, -0.5), float2(0.5, 0.5),
-                float2(-0.5, -0.5), float2(0.5, 0.5), float2(-0.5, 0.5)
-            };
-
             float Hash(float n) { return frac(sin(n) * 43758.5453); }
 
-            Varyings vert(uint vertexID : SV_VertexID, uint instanceID : SV_InstanceID)
+            Varyings vert(Attributes v)
             {
-                Glyph g = _Glyphs[instanceID];
+                float2 corner = v.data0.xy;
+                float size = v.data0.z;
+                float baseGlyph = v.data0.w;
+                float brightness = v.data1.x;
+                float phase = v.data1.y;
+                float flicker = v.data1.z;
+
                 float t = _Time.y;
-                float p = g.phase * 6.2832;
+                float p = phase * 6.2832;
 
                 // Slow drift around the home position.
-                float3 local = g.position + _Drift * float3(
+                float3 local = v.positionOS.xyz + _Drift * float3(
                     sin(t * 0.13 + p),
                     sin(t * 0.11 + p * 1.7),
                     cos(t * 0.09 + p * 2.3));
-                float3 center = mul(_LocalToWorld, float4(local, 1.0)).xyz;
+                float3 center = TransformObjectToWorld(local);
 
-                // Billboard: build the quad from the camera's right/up vectors.
-                float2 c = Corners[vertexID];
+                // Billboard: spread the corner along the camera's right/up vectors.
                 float3 right = UNITY_MATRIX_V[0].xyz;
                 float3 up = UNITY_MATRIX_V[1].xyz;
-                float3 world = center + (right * c.x + up * c.y) * g.size;
+                float3 world = center + (right * corner.x + up * corner.y) * size;
 
                 // Occasional bit flip: in some time slots the glyph shows the other digit.
-                float slot = floor(t * _FlipRate * (0.5 + g.flicker) + g.phase * 17.0);
-                float flipped = step(0.85, Hash(slot + g.phase * 101.0));
-                float glyph = abs(g.glyph - flipped);
+                float slot = floor(t * _FlipRate * (0.5 + flicker) + phase * 17.0);
+                float flipped = step(0.85, Hash(slot + phase * 101.0));
+                float glyph = abs(baseGlyph - flipped);
 
                 // Brightness flicker and depth fade (far glyphs get darker).
-                float wave = 0.75 + 0.25 * sin(t * (1.0 + g.flicker * 3.0) + p);
+                float wave = 0.75 + 0.25 * sin(t * (1.0 + flicker * 3.0) + p);
                 float dist = distance(GetCameraPositionWS(), center);
                 float fade = 1.0 - saturate((dist - _FadeNear) / max(0.001, _FadeFar - _FadeNear));
 
+                // Each glyph keeps its own slightly different hue (from its phase, so it never changes).
+                float3 hsv = RgbToHsv(_Color.rgb);
+                hsv.x = frac(hsv.x + 1.0 + (Hash(phase * 57.0 + 3.0) * 2.0 - 1.0) * _HueVariation);
+                float3 tint = HsvToRgb(hsv);
+
                 Varyings o;
                 o.positionCS = TransformWorldToHClip(world);
-                o.uv = float2((glyph + c.x + 0.5) * 0.5, c.y + 0.5);
-                o.color = _Color.rgb * g.brightness * wave * fade;
+                o.uv = float2((glyph + corner.x + 0.5) * 0.5, corner.y + 0.5);
+                o.color = tint * brightness * wave * fade;
                 return o;
             }
 

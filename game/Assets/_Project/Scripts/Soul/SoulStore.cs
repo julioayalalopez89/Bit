@@ -54,8 +54,23 @@ namespace Bit.Soul
 
             string tmp = MainPath + ".tmp";
             File.WriteAllText(tmp, ToJson(soul));
-            if (File.Exists(MainPath)) File.Replace(tmp, MainPath, null);
+            if (File.Exists(MainPath)) ReplaceFile(tmp, MainPath);
             else File.Move(tmp, MainPath);
+        }
+
+        // File.Replace is atomic on desktop, but some platforms (the web build) do not support it.
+        // There we delete and move instead; the temp file still means no half-written soul.json.
+        static void ReplaceFile(string source, string destination)
+        {
+            try
+            {
+                File.Replace(source, destination, null);
+            }
+            catch (Exception e) when (e is PlatformNotSupportedException || e is NotSupportedException || e is NotImplementedException)
+            {
+                File.Delete(destination);
+                File.Move(source, destination);
+            }
         }
 
         public LoadResult Load(DateTime nowUtc)

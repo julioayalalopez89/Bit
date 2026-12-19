@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace Bit.Soul
@@ -18,6 +19,13 @@ namespace Bit.Soul
         public event Action<Stage> StageChanged;
 
         float sinceSave;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // From Plugins/WebGL/BitWebSave.jslib. On the web, persistentDataPath is in IndexedDB
+        // and a save only survives a page reload after it is synced.
+        [DllImport("__Internal")] static extern void BitSyncFs();
+        [DllImport("__Internal")] static extern void BitRegisterHideHandler(string gameObjectName, string methodName);
+#endif
 
         void Awake()
         {
@@ -41,6 +49,10 @@ namespace Bit.Soul
             Soul = result.Soul ?? SoulRules.CreateNew(defaultName, now);
             SoulRules.OnPlayerReturn(Soul, now);
             Save(forceBackup: result.Source == SoulStore.LoadSource.Backup);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Closing a browser tab does not call OnApplicationQuit, so save when the page is hidden.
+            BitRegisterHideHandler(gameObject.name, nameof(OnPageHidden));
+#endif
             Debug.Log("[Soul] " + Soul.Name + " (" + Soul.Stage + ") loaded from " + Application.persistentDataPath);
         }
 
@@ -67,7 +79,13 @@ namespace Bit.Soul
             Soul.LastSeen = DateTime.UtcNow;
             Store.Save(Soul, DateTime.UtcNow, forceBackup);
             sinceSave = 0f;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            BitSyncFs();
+#endif
         }
+
+        // Called from JavaScript when the browser tab is hidden or closed.
+        void OnPageHidden() { Save(); }
 
         void OnApplicationPause(bool paused) { if (paused) Save(); }
         void OnApplicationQuit() { Save(); }

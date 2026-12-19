@@ -3,3 +3,6 @@ obj/
 .vs/
 .vscode/
 *.user
+
+# Unity player builds (PC, Web, Android)
+Builds/

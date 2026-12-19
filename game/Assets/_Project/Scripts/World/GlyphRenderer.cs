@@ -1,11 +1,10 @@
-using System.Runtime.InteropServices;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Bit.World
 {
-    // One glyph to draw. Layout must match struct Glyph in Glyph.shader.
-    [StructLayout(LayoutKind.Sequential)]
+    // One glyph to draw.
     public struct GlyphInstance
     {
         public Vector3 position;   // local to the GlyphRenderer's transform
@@ -14,16 +13,18 @@ namespace Bit.World
         public float brightness;
         public float phase;        // 0..1
         public float flicker;      // 0..1
-
-        public const int Stride = 8 * sizeof(float);
     }
 
-    // Draws many 0/1 glyphs in one GPU-instanced call (no GameObject per glyph).
+    // Draws many 0/1 glyphs in one draw call (no GameObject per glyph).
+    // All glyphs are baked into one mesh (4 vertices each); Glyph.shader turns each one toward the camera
+    // and animates it. Works on PC, WebGL2 and Android.
     // Other scripts (DataField now, Bit's body later) fill it with SetGlyphs().
     public class GlyphRenderer : MonoBehaviour
     {
         [SerializeField] Shader shader;
-        [SerializeField] Color color = new Color32(0x1D, 0x4A, 0x2C, 0xFF);
+        [SerializeField] Color color = new Color32(0x52, 0x28, 0x90, 0xFF);
+        [Tooltip("Random hue shift per glyph around the color. 0 = all the same, 0.5 = any hue.")]
+        [SerializeField, Range(0f, 0.5f)] float hueVariation = 0.1f;
         [Tooltip("Glyphs closer than this keep full brightness.")]
         [SerializeField] float fadeNear = 6f;
         [Tooltip("Glyphs this far from the camera fade to black.")]
@@ -32,19 +33,22 @@ namespace Bit.World
         [SerializeField] float drift = 0.2f;
         [Tooltip("How often glyphs flip between 0 and 1.")]
         [SerializeField] float flipRate = 0.4f;
-        [Tooltip("Size of the culling box around this object. Must contain every glyph.")]
-        [SerializeField] float boundsSize = 200f;
 
-        static readonly int GlyphsId = Shader.PropertyToID("_Glyphs");
-        static readonly int LocalToWorldId = Shader.PropertyToID("_LocalToWorld");
         static readonly int ColorId = Shader.PropertyToID("_Color");
+        static readonly int HueVariationId = Shader.PropertyToID("_HueVariation");
         static readonly int FadeNearId = Shader.PropertyToID("_FadeNear");
         static readonly int FadeFarId = Shader.PropertyToID("_FadeFar");
         static readonly int DriftId = Shader.PropertyToID("_Drift");
         static readonly int FlipRateId = Shader.PropertyToID("_FlipRate");
         static readonly int MainTexId = Shader.PropertyToID("_MainTex");
 
-        GraphicsBuffer buffer;
+        static readonly Vector2[] Corners =
+        {
+            new Vector2(-0.5f, -0.5f), new Vector2(0.5f, -0.5f),
+            new Vector2(0.5f, 0.5f), new Vector2(-0.5f, 0.5f),
+        };
+
+        Mesh mesh;
         Material material;
         Texture2D atlas;
         int count;
@@ -60,14 +64,43 @@ namespace Bit.World
         public void SetGlyphs(GlyphInstance[] glyphs)
         {
             count = glyphs == null ? 0 : glyphs.Length;
+            if (mesh == null)
+            {
+                mesh = new Mesh { name = "Glyphs (runtime)" };
+                mesh.MarkDynamic();
+            }
+            mesh.Clear();
             if (count == 0) return;
 
-            if (buffer == null || buffer.count < count)
+            int vertexCount = count * 4;
+            var positions = new List<Vector3>(vertexCount);
+            var data0 = new List<Vector4>(vertexCount);
+            var data1 = new List<Vector4>(vertexCount);
+            var indices = new int[count * 6];
+            float maxReach = 0f;
+
+            for (int i = 0; i < count; i++)
             {
-                if (buffer != null) buffer.Release();
-                buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count, GlyphInstance.Stride);
+                var g = glyphs[i];
+                for (int c = 0; c < 4; c++)
+                {
+                    positions.Add(g.position);
+                    data0.Add(new Vector4(Corners[c].x, Corners[c].y, g.size, g.glyph));
+                    data1.Add(new Vector4(g.brightness, g.phase, g.flicker, 0f));
+                }
+                int v = i * 4, t = i * 6;
+                indices[t] = v; indices[t + 1] = v + 1; indices[t + 2] = v + 2;
+                indices[t + 3] = v; indices[t + 4] = v + 2; indices[t + 5] = v + 3;
+                maxReach = Mathf.Max(maxReach, g.position.magnitude + g.size);
             }
-            buffer.SetData(glyphs, 0, 0, count);
+
+            mesh.indexFormat = vertexCount > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.SetVertices(positions);
+            mesh.SetUVs(0, data0);
+            mesh.SetUVs(1, data1);
+            mesh.SetIndices(indices, MeshTopology.Triangles, 0, false);
+            // The shader moves vertices (billboard + drift), so give the bounds some margin.
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2f * (maxReach + drift + 1f));
         }
 
         bool EnsureMaterial()
@@ -88,11 +121,10 @@ namespace Bit.World
 
         void LateUpdate()
         {
-            if (count == 0 || buffer == null || !EnsureMaterial()) return;
+            if (count == 0 || mesh == null || !EnsureMaterial()) return;
 
-            material.SetBuffer(GlyphsId, buffer);
-            material.SetMatrix(LocalToWorldId, transform.localToWorldMatrix);
             material.SetColor(ColorId, color);
+            material.SetFloat(HueVariationId, hueVariation);
             material.SetFloat(FadeNearId, fadeNear);
             material.SetFloat(FadeFarId, fadeFar);
             material.SetFloat(DriftId, drift);
@@ -100,17 +132,16 @@ namespace Bit.World
 
             var rp = new RenderParams(material)
             {
-                worldBounds = new Bounds(transform.position, Vector3.one * boundsSize),
+                layer = gameObject.layer,
                 shadowCastingMode = ShadowCastingMode.Off,
                 receiveShadows = false,
             };
-            Graphics.RenderPrimitives(rp, MeshTopology.Triangles, 6, count);
+            Graphics.RenderMesh(rp, mesh, 0, transform.localToWorldMatrix);
         }
 
         void OnDestroy()
         {
-            if (buffer != null) buffer.Release();
-            buffer = null;
+            if (mesh != null) Destroy(mesh);
             if (material != null) Destroy(material);
             if (atlas != null) Destroy(atlas);
         }

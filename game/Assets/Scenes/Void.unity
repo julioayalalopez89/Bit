@@ -498,7 +498,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Bit.World.GlyphRenderer
   shader: {fileID: 4800000, guid: fd8af4c98f07f874ebb6ff53a9b7e85f, type: 3}
-  color: {r: 0.7254902, g: 0.54901963, b: 1, a: 1}
+  color: {r: 0.15, g: 0.9, b: 1, a: 1}
   hueVariation: 0.06
   fadeNear: 20
   fadeFar: 45

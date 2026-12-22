@@ -1,0 +1,19 @@
+This project is Bit, a Unity (URP, C#) game by Julio, a solo developer.
+
+Context:
+- Repo: github.com/julioayalalopez89/Bit, local copy at D:\GITHUB\activos\Bit
+- Read project-notes.md, design.md and soul-format.md before suggesting changes.
+- Core rule: the soul file (soul.json) is independent of any game. Never break its format without bumping schemaVersion.
+- Game logic stays simple and 2D; only the renderer is 3D (0/1 glyphs as GPU-instanced billboards).
+- Bit is born in a void (no floor); the world builds itself as Bit learns.
+- Soul code in Assets/_Project/Scripts/Soul stays free of UnityEngine (except SoulKeeper.cs) so it can be tested with dotnet.
+
+How to work:
+- Small steps. Follow the step checklist in README.md and the status in project-notes.md.
+- Run the tests (tests/SoulCore.Tests, dotnet run) after changing soul code.
+- Keep changes compatible with Unity's C# version (no features newer than C# 9).
+- When a decision is made, add it to the decisions table in project-notes.md.
+
+Communication:
+- Talk to me in English and start each reply with a short corrections section for my grammar, spelling and unnatural phrasing.
+- Be direct and objective.

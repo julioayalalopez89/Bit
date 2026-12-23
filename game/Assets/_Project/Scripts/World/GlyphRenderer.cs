@@ -55,6 +55,20 @@ namespace Bit.World
 
         public int Count => count;
 
+        // Multiplies the brightness of all glyphs. For blinking and pulsing.
+        public float Intensity { get; set; } = 1f;
+
+        // Sets the look from code, for objects created while the game runs.
+        public void SetLook(Color color, float hueVariation, float fadeNear, float fadeFar, float drift, float flipRate)
+        {
+            this.color = color;
+            this.hueVariation = hueVariation;
+            this.fadeNear = fadeNear;
+            this.fadeFar = fadeFar;
+            this.drift = drift;
+            this.flipRate = flipRate;
+        }
+
         // Runs when the component is added in the editor: keeps a reference so builds include the shader.
         void Reset()
         {
@@ -123,7 +137,7 @@ namespace Bit.World
         {
             if (count == 0 || mesh == null || !EnsureMaterial()) return;
 
-            material.SetColor(ColorId, color);
+            material.SetColor(ColorId, color * Intensity);
             material.SetFloat(HueVariationId, hueVariation);
             material.SetFloat(FadeNearId, fadeNear);
             material.SetFloat(FadeFarId, fadeFar);

@@ -1,6 +1,6 @@
 # Bit — Project notes
 
-Last updated: 2026-12-08
+Last updated: 2026-12-22
 
 ## What Bit is
 A Tamagotchi-style AI that learns only from what the player teaches it. It lives in a 3D world made of 0s and 1s, is born in an empty void, and the world builds itself as Bit learns. Its **soul** (knowledge, personality, memories) is a local JSON file that is independent of any game, so it can later move into:
@@ -23,6 +23,7 @@ A Tamagotchi-style AI that learns only from what the player teaches it. It lives
 | The soul file is independent of any game ("each game is just a body") | So the same AI can move between games and the real robot |
 | No AI model (LLM) in v1; learning = weighted word associations + trait/behavior weights | Local, simple, explainable, easy to save. An LLM can be added later that *reads* the soul |
 | Bit never dies; absence becomes a memory | The soul must survive to travel to future games |
+| Bit's body is a flat image of 0/1 pixels that grows as it gets bits: `bits` in the soul = pixels shown, from the middle outward, 42 for the full robot picture. For now a tap on the orb gives one bit; teaching can give bits from Step 5. Words still decide the stage | Julio wants a flat Tamagotchi that grows by getting bits; 3D can come later |
 | Growth is based on knowledge, not time (Bit → Nibble → Byte → Kilobyte at 5/20/50 words) | Rewards teaching |
 | Visual style: everything drawn with 0s and 1s | Strong identity, Bit is literally made of data, simple for a solo dev |
 | 3D world with depth, camera orbit, drag to rotate, 3D transitions | Gives depth to the binary world |
@@ -41,14 +42,14 @@ A Tamagotchi-style AI that learns only from what the player teaches it. It lives
 | Glyphs use additive blending (no depth write) | They glow on the dark background and need no sorting |
 | Depth effect: `DepthParallax` on the camera swings it a few degrees around the focus, following the mouse (PC/Web) or phone tilt from the accelerometer (Android), smoothed (up to 20° by 12°). It adds itself to the Main Camera on scene load. `QuitOnEscape` (also self-created) quits on Esc. The orbit camera (Step 4) will feed it a rest pose with `SetRestPose` | Shows the void's depth with almost no code; tilt is measured against a slowly re-centering rest so any holding angle works |
 | The data field is blue, violet and purple instead of dim green: base color #522890, and each glyph gets its own random hue around it (`Hue Variation` on `GlyphRenderer`, default 0.1), computed in the shader from the glyph's phase | Julio wants blue, violet and purple; the color is stable per glyph, with no extra mesh data |
-| A 3D robot head made of 0s and 1s floats in the middle of the void: `GlyphImage` + its own `GlyphRenderer` (drift 0). It draws a text shape from `Art/Shapes/*.txt` (`+` wall from front to back, `#` sticks out in front, `.` sunk in, `*` and `\|` middle of the depth, space empty) or any imported picture (brighter = closer), and turns slowly from side to side | Julio wants to start with a robot face that is not flat and add more images over time; a new one is just a text file or picture, no code. Open question: whether it stays once Bit and the orb arrive (Step 4) |
+| A 3D robot head made of 0s and 1s floats in the middle of the void: `GlyphImage` + its own `GlyphRenderer` (drift 0). It draws a text shape from `Art/Shapes/*.txt` (`+` wall from front to back, `#` sticks out in front, `.` sunk in, `*` and `\|` middle of the depth, space empty) or any imported picture (brighter = closer), and turns slowly from side to side | Julio wants to start with a robot face that is not flat and add more images over time; a new one is just a text file or picture, no code. Removed from the Void scene in Step 4: Julio wants it gone now that Bit is there. `GlyphImage.cs` and `RobotFace.txt` stay in the repo for later images |
 
 ## Status
 - [x] **Step 1: soul core** — `SoulData.cs`, `SoulRules.cs`, `SoulStore.cs`, `SoulKeeper.cs` + 24 tests (all passing). Committed and pushed.
-- [x] **Step 2: Unity project + SoulKeeper in a scene** — Unity 6000.5.4f1 URP project in `game/`, Newtonsoft JSON 3.2.2. SoulKeeper loads and saves the soul in Play mode. To do: set Product Name `Bit` and Company Name in Player settings (still `My project (4)` / `DefaultCompany`); changing them later moves the save folder and starts a new soul.
+- [x] **Step 2: Unity project + SoulKeeper in a scene** — Unity 6000.5.4f1 URP project in `game/`, Newtonsoft JSON 3.2.2. SoulKeeper loads and saves the soul in Play mode. Product Name is `Bit` and Company Name is `JutCode`; changing them later moves the save folder and starts a new soul.
 - [x] **Step 3: glyph renderer** — `Scripts/World/GlyphRenderer.cs`, `GlyphAtlas.cs`, `DataField.cs`, `Art/Shaders/Glyph.shader`. Tested by Julio in Unity: DataField object in Void shows the flickering 0/1 field.
 - [ ] **Step 3b: multi-platform builds** — code written (mesh-based `GlyphRenderer`, `Plugins/WebGL/BitWebSave.jslib`, web sync in `SoulKeeper`, `File.Replace` fallback in `SoulStore`); waiting for Julio's test builds on PC, Web and Android. Julio installs the Hub modules: Web Build Support (installed), Android Build Support with OpenJDK and Android SDK & NDK Tools. Windows Build Support (Mono) is installed.
-- [ ] Step 4: Bit + the orb in the void, orbit camera
+- [ ] **Step 4: Bit + the orb in the void, orbit camera** — code written: `Creature/BitBody.cs`, `World/Orb.cs`, `World/OrbitCamera.cs`, `World/VoidSetup.cs` (creates them on Play, no scene setup). Bit is in the center of the void with the orb beside it; the robot head is out of the scene. Tap the orb = one more bit. Waiting for Julio's test in Unity.
 - [ ] Step 5: teaching UI (click + type), praise/correct
 - [ ] Step 6: action loop
 - [ ] Step 7: Bit → Nibble morph + floor assembling

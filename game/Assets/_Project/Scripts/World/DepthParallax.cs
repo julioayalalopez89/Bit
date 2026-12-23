@@ -7,8 +7,7 @@ namespace Bit.World
     // following the mouse (PC/Web) or the phone's tilt (Android). Near glyphs move more
     // than far ones, so the void reads as 3D even when nothing else moves.
     // It adds itself to the Main Camera (see AddToMainCamera). It keeps the camera's starting pose as the "rest" pose.
-    // When the orbit camera exists (Step 4), it should call SetRestPose instead of moving
-    // the transform directly, so both effects add up.
+    // OrbitCamera calls SetRestPose instead of moving the transform directly, so both effects add up.
     public class DepthParallax : MonoBehaviour
     {
         [Tooltip("Point the camera keeps looking at (Bit's spot).")]
@@ -23,6 +22,8 @@ namespace Bit.World
         [SerializeField] float tiltRange = 0.35f;
         [Tooltip("How fast the 'straight' pose follows the way the phone is held (per second).")]
         [SerializeField] float tiltRecenter = 0.3f;
+
+        public Vector3 Focus => focus;
 
         Vector3 restOffset;      // camera position relative to focus, at rest
         Quaternion restRotation;

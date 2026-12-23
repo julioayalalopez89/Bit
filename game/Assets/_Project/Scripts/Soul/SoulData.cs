@@ -27,6 +27,7 @@ namespace Bit.Soul
         [JsonProperty("born")] public DateTime Born;
         [JsonProperty("lastSeen")] public DateTime LastSeen;
         [JsonProperty("stage")] public Stage Stage = Stage.Bit;
+        [JsonProperty("bits")] public int Bits = 1;           // pixels of its body; starts with one
         [JsonProperty("traits")] public Traits Traits = new Traits();
         [JsonProperty("needs")] public Needs Needs = new Needs();
         [JsonProperty("knowledge")] public List<KnowledgeEntry> Knowledge = new List<KnowledgeEntry>();

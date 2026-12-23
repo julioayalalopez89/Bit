@@ -70,6 +70,12 @@ namespace Bit.Soul
             return r;
         }
 
+        // Saved by the autosave and on quit, not on every bit.
+        public void AddBits(int amount)
+        {
+            if (Soul != null && amount > 0) Soul.Bits += amount;
+        }
+
         public void Praise(string action) { SoulRules.Praise(Soul, action); Save(); }
         public void Correct(string action) { SoulRules.Correct(Soul, action); Save(); }
 

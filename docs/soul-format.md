@@ -9,6 +9,7 @@ One JSON file, `soul.json`. Any "body" (this game, RoboWar, the Raspberry Pi rob
   "born": "2026-12-01T21:40:00Z",
   "lastSeen": "2026-12-02T18:10:00Z",
   "stage": "Nibble",
+  "bits": 12,
   "traits": { "curiosity": 0.7, "playfulness": 0.6, "obedience": 0.4, "courage": 0.5 },
   "needs": { "energy": 0.8, "mood": 0.9 },
   "knowledge": [
@@ -29,6 +30,7 @@ One JSON file, `soul.json`. Any "body" (this game, RoboWar, the Raspberry Pi rob
 | `schemaVersion` | Format version. A program must refuse (and never overwrite) a soul with a higher version than it knows. |
 | `born`, `lastSeen` | UTC, ISO 8601. |
 | `stage` | `Bit`, `Nibble`, `Byte` or `Kilobyte`. Only goes up. |
+| `bits` | How many pixels (0s and 1s) its body has. Starts at 1; if missing, use 1. |
 | `traits` | 0..1. Personality; changes slowly. |
 | `needs` | 0..1. Current state. |
 | `knowledge` | Word ↔ target associations. `target` is an object id (`orb`, `ball`, `self`...). A word is **known** when `strength >= 0.5`. |

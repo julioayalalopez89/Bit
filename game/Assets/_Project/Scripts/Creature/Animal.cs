@@ -1,0 +1,356 @@
+using System.Collections.Generic;
+using Bit.World;
+using UnityEngine;
+
+namespace Bit.Creature
+{
+    public enum AnimalAction { Idle, Walk, Jump, Bark, Sleep }
+
+    // A flat animal made of 0s and 1s that always faces the camera.
+    // More bits = a bigger, more detailed drawing, always with a complete shape.
+    // Each action is written once and moves the body parts marked in the drawing (see AnimalPicture),
+    // so it works for every drawing. It does not touch the soul.
+    [RequireComponent(typeof(GlyphRenderer))]
+    public class Animal : MonoBehaviour
+    {
+        const int SoundBits = 3; // little bits that fly out of the mouth when it barks
+
+        [Tooltip("Space the animal fills, in world units: width and height.")]
+        [SerializeField] Vector2 fitSize = new Vector2(7f, 4.4f);
+        [Tooltip("Largest distance between pixels, so small drawings don't get huge.")]
+        [SerializeField] float maxPixelStep = 0.45f;
+        [SerializeField] Color color = new Color32(0xFF, 0xA8, 0x5C, 0xFF);
+        [Tooltip("Seconds the pixels take to move into a new drawing or action.")]
+        [SerializeField] float morphSeconds = 0.5f;
+
+        [Header("Life")]
+        [Tooltip("How far the tip of the tail swings, in world units.")]
+        [SerializeField] float wagWidth = 0.45f;
+        [SerializeField] float wagSeconds = 0.6f;
+        [SerializeField] float blinkEvery = 3.5f;
+        [SerializeField] float blinkSeconds = 0.15f;
+
+        [Header("Actions")]
+        [Tooltip("How far it walks to each side.")]
+        [SerializeField] float walkRange = 1.3f;
+        [Tooltip("Seconds to walk to both sides and back.")]
+        [SerializeField] float walkSeconds = 9f;
+        [SerializeField] float stepSeconds = 0.8f;
+        [SerializeField] float jumpHeight = 1.3f;
+        [SerializeField] float jumpSeconds = 1.6f;
+        [SerializeField] float barkSeconds = 1.5f;
+
+        // One pixel at rest and what it needs to move.
+        struct Pixel
+        {
+            public GlyphInstance glyph;
+            public char part;
+            public float reach; // tail: 0 = root, 1 = tip. Legs: 0 = hip, 1 = foot
+        }
+
+        readonly AnimalPicture[] pictures = AnimalPictures.Dog;
+        GlyphRenderer glyphs;
+        Transform cam;
+        Pixel[] pixels;          // from the middle of the body outward
+        GlyphInstance[] current; // what was drawn last
+        Vector3[] morphFrom;     // where each pixel was before the last change
+        float morphStart = -100f, actionStart;
+        int bits, shown, legCount;
+        AnimalPicture picture;
+        AnimalAction action;
+        float facing = 1f;       // 1 = right, -1 = left
+
+        // Measures of the drawing at rest.
+        float step, ground, hip, bodyRight, headLeft, headBottom;
+        Vector3 mouth;
+
+        public int MaxBits => pictures[pictures.Length - 1].Bits;
+
+        // How many bits it has. Below the smallest drawing, that one is drawn incomplete.
+        public int Bits
+        {
+            get => bits;
+            set
+            {
+                bits = Mathf.Clamp(value, 1, MaxBits);
+                ChoosePicture();
+            }
+        }
+
+        public AnimalAction Action
+        {
+            get => action;
+            set
+            {
+                if (value == action) return;
+                action = value;
+                actionStart = Time.time;
+                ChoosePicture();
+                StartMorph();
+            }
+        }
+
+        void Start()
+        {
+            if (Camera.main != null) cam = Camera.main.transform;
+            glyphs = GetComponent<GlyphRenderer>();
+            glyphs.SetLook(color, hueVariation: 0.02f, fadeNear: 20f, fadeFar: 45f, drift: 0f, flipRate: 0.3f);
+            if (bits == 0) Bits = MaxBits;
+        }
+
+        void ChoosePicture()
+        {
+            AnimalPicture best = pictures[0];
+            foreach (var p in pictures)
+                if (p.Bits <= bits) best = p;
+
+            // Sitting or playing drawings stand up first.
+            bool needsLegs = action == AnimalAction.Walk || action == AnimalAction.Jump || action == AnimalAction.Sleep;
+            if (needsLegs && best.Standing != null)
+                foreach (var p in pictures)
+                    if (p.Name == best.Standing) { best = p; break; }
+
+            if (best != picture)
+            {
+                picture = best;
+                Build();
+                StartMorph();
+            }
+            shown = Mathf.Min(bits, pixels.Length);
+        }
+
+        // Pixels start where they are now; extra ones come out of the middle.
+        void StartMorph()
+        {
+            bool first = current == null;
+            var from = new Vector3[pixels.Length];
+            for (int i = 0; i < from.Length; i++)
+                from[i] = first ? pixels[i].glyph.position : i < current.Length ? current[i].position : Vector3.zero;
+            morphFrom = from;
+            morphStart = Time.time;
+        }
+
+        void LateUpdate()
+        {
+            if (cam != null) transform.rotation = Quaternion.Euler(0f, cam.eulerAngles.y, 0f);
+
+            float time = Time.time - actionStart;
+            float turnTo = 1f, walkX = 0f;
+            if (action == AnimalAction.Walk)
+            {
+                float a = time * 2f * Mathf.PI / Mathf.Max(0.1f, walkSeconds);
+                walkX = Mathf.Sin(a) * walkRange;
+                turnTo = Mathf.Cos(a) >= 0f ? 1f : -1f;
+            }
+            facing = Mathf.MoveTowards(facing, turnTo, Time.deltaTime * 4f);
+
+            float t = Mathf.SmoothStep(0f, 1f, (Time.time - morphStart) / Mathf.Max(0.01f, morphSeconds));
+            bool asleep = action == AnimalAction.Sleep;
+            bool eyeClosed = asleep || Mathf.Repeat(Time.time, blinkEvery) < blinkSeconds;
+
+            var now = new GlyphInstance[shown];
+            for (int i = 0; i < shown; i++)
+            {
+                now[i] = pixels[i].glyph;
+                Vector3 p = Pose(pixels[i], time);
+                p.x = p.x * facing + walkX;
+                now[i].position = Vector3.Lerp(morphFrom[i], p, t);
+                if (pixels[i].part == 'o' && eyeClosed) now[i].brightness = 0.9f;
+                if (asleep) now[i].brightness *= 0.6f;
+            }
+            current = now;
+            glyphs.SetGlyphs(action == AnimalAction.Bark ? WithSound(now, time) : now);
+        }
+
+        // Where a pixel is at this moment of the action, looking right and standing in the middle.
+        Vector3 Pose(Pixel pixel, float time)
+        {
+            Vector3 p = pixel.glyph.position;
+            char part = pixel.part;
+            bool leg = part >= '1' && part <= '4';
+            bool head = part == 'h' || part == '+' || part == 'o' || part == 'n' || part == 'j';
+            float legLength = hip - ground;
+
+            if (part == 't' && action != AnimalAction.Sleep)
+                p.x += Mathf.Sin(Time.time * 2f * Mathf.PI / Mathf.Max(0.05f, wagSeconds)) * wagWidth * pixel.reach;
+
+            switch (action)
+            {
+                case AnimalAction.Walk:
+                {
+                    float a = time * 2f * Mathf.PI / Mathf.Max(0.05f, stepSeconds);
+                    if (leg)
+                    {
+                        // Legs across from each other move together: 1 with 4, 2 with 3.
+                        int n = part - '1';
+                        bool other = legCount > 2 ? n == 1 || n == 2 : n == 1;
+                        if (other) a += Mathf.PI;
+                        p.x += Mathf.Sin(a) * pixel.reach * Mathf.Min(legLength * 0.6f, 0.45f);
+                        p.y += Mathf.Max(0f, Mathf.Cos(a)) * pixel.reach * Mathf.Min(legLength * 0.35f, 0.3f);
+                    }
+                    else
+                    {
+                        p.y += Mathf.Abs(Mathf.Sin(a)) * 0.07f;
+                        if (head) p.y += Mathf.Sin(a * 2f) * 0.05f;
+                    }
+                    break;
+                }
+                case AnimalAction.Jump:
+                {
+                    float c = Mathf.Repeat(time / Mathf.Max(0.1f, jumpSeconds), 1f);
+                    const float takeOff = 0.25f, landing = 0.75f;
+                    if (c > takeOff && c < landing)
+                    {
+                        float u = (c - takeOff) / (landing - takeOff);
+                        if (leg) p.y = Mathf.Lerp(p.y, hip, 0.5f * Mathf.Sin(u * Mathf.PI));
+                        p.y += 4f * u * (1f - u) * jumpHeight;
+                    }
+                    else
+                    {
+                        // Bends down before the jump and after it.
+                        float bend = c <= takeOff ? Mathf.Sin(c / takeOff * Mathf.PI)
+                            : Mathf.Sin((c - landing) / (1f - landing) * Mathf.PI) * 0.7f;
+                        p.y = ground + (p.y - ground) * (1f - 0.22f * bend);
+                    }
+                    break;
+                }
+                case AnimalAction.Bark:
+                {
+                    float open = BarkOpen(time);
+                    if (head) p += new Vector3(0.12f, 0.14f, 0f) * open;
+                    if (part == 'j') p.y -= open * step * 1.4f;
+                    else if (!leg && !head) p.x -= open * 0.05f;
+                    break;
+                }
+                case AnimalAction.Sleep:
+                {
+                    // Lies down: legs fold, the body rests on the ground and the head lies in front of it.
+                    float drop = legLength * 0.8f;
+                    float headForward = Mathf.Max(0f, bodyRight + step - headLeft);
+                    if (leg) p.y = hip + (p.y - hip) * 0.2f;
+                    p.y -= drop;
+                    if (head)
+                    {
+                        p.x += headForward;
+                        p.y -= Mathf.Max(0f, headBottom - drop - (ground + step * 0.2f));
+                    }
+                    else p.y = ground + (p.y - ground) * (1f + 0.06f * Mathf.Sin(time * 1.8f)); // breathing
+                    p.x -= headForward * 0.5f;
+                    break;
+                }
+            }
+            return p;
+        }
+
+        // Two barks, then a pause. 0 = mouth closed, 1 = open.
+        float BarkOpen(float time)
+        {
+            float c = Mathf.Repeat(time, Mathf.Max(0.8f, barkSeconds));
+            return Pulse(c, 0.1f) + Pulse(c, 0.45f);
+        }
+
+        static float Pulse(float c, float start)
+        {
+            float u = (c - start) / 0.25f;
+            return u <= 0f || u >= 1f ? 0f : Mathf.Sin(u * Mathf.PI);
+        }
+
+        GlyphInstance[] WithSound(GlyphInstance[] body, float time)
+        {
+            var all = new GlyphInstance[body.Length + SoundBits];
+            body.CopyTo(all, 0);
+            float u = (Mathf.Repeat(time, Mathf.Max(0.8f, barkSeconds)) - 0.15f) / 0.75f;
+            for (int i = 0; i < SoundBits; i++)
+            {
+                Vector3 way = Quaternion.Euler(0f, 0f, (i - 1) * 28f) * Vector3.right;
+                Vector3 p = mouth + way * (0.3f + 1.1f * Mathf.Clamp01(u));
+                p.x *= facing;
+                all[body.Length + i] = new GlyphInstance
+                {
+                    position = p,
+                    size = 0.26f,
+                    glyph = i % 2,
+                    brightness = u > 0f && u < 1f ? 1.2f * (1f - u) : 0f,
+                    phase = 0.3f * i,
+                };
+            }
+            return all;
+        }
+
+        void Build()
+        {
+            string[] rows = picture.Rows;
+            int cols = 0;
+            foreach (string row in rows) cols = Mathf.Max(cols, row.Length);
+            step = Mathf.Min(maxPixelStep, fitSize.x / cols, fitSize.y / rows.Length);
+
+            int tailTop = int.MaxValue, tailBottom = 0, legTop = int.MaxValue;
+            legCount = 0;
+            for (int r = 0; r < rows.Length; r++)
+            {
+                foreach (char p in rows[r])
+                {
+                    if (p == 't') { tailTop = Mathf.Min(tailTop, r); tailBottom = r; }
+                    if (p < '1' || p > '4') continue;
+                    legTop = Mathf.Min(legTop, r);
+                    legCount = Mathf.Max(legCount, p - '0');
+                }
+            }
+
+            float Y(float row) => ((rows.Length - 1) * 0.5f - row) * step;
+            ground = Y(rows.Length - 1);
+            hip = legCount > 0 ? Y(legTop - 1) : ground;
+            bodyRight = float.MinValue;
+            headLeft = headBottom = float.MaxValue;
+            mouth = new Vector3(float.MinValue, 0f, 0f);
+
+            var rng = new System.Random(7); // same seed = the same 0s and 1s every time
+            var list = new List<Pixel>();
+            for (int r = 0; r < rows.Length; r++)
+            {
+                for (int c = 0; c < rows[r].Length; c++)
+                {
+                    char part = rows[r][c];
+                    if (part == ' ') continue;
+
+                    var position = new Vector3((c - (cols - 1) * 0.5f) * step, Y(r), 0f);
+                    float reach = 0f;
+                    if (part == 't') reach = (tailBottom + 1f - r) / (tailBottom + 1f - tailTop);
+                    else if (part >= '1' && part <= '4') reach = (r - legTop + 1f) / (rows.Length - legTop);
+                    else if (part == '#') bodyRight = Mathf.Max(bodyRight, position.x);
+                    else
+                    {
+                        headLeft = Mathf.Min(headLeft, position.x);
+                        headBottom = Mathf.Min(headBottom, position.y);
+                        if (position.x >= mouth.x) mouth = position; // the lowest of the pixels furthest in front
+                    }
+
+                    list.Add(new Pixel
+                    {
+                        part = part,
+                        reach = reach,
+                        glyph = new GlyphInstance
+                        {
+                            position = position,
+                            size = step * 1.15f,
+                            glyph = rng.Next(2),
+                            brightness = part == '+' ? 0.35f : part == 'o' ? 0f : part == 'n' ? 1.8f : 0.9f,
+                            phase = (float)rng.NextDouble(),
+                            flicker = (float)rng.NextDouble(),
+                        },
+                    });
+                }
+            }
+
+            // From the middle outward, so an incomplete animal grows like Bit does.
+            list.Sort((a, b) =>
+            {
+                Vector3 p = a.glyph.position, q = b.glyph.position;
+                int order = p.sqrMagnitude.CompareTo(q.sqrMagnitude);
+                if (order == 0) order = p.y.CompareTo(q.y);
+                return order != 0 ? order : p.x.CompareTo(q.x);
+            });
+            pixels = list.ToArray();
+        }
+    }
+}

@@ -80,8 +80,9 @@ namespace Bit.World
             Vector2 p = pointer.position.ReadValue();
             if (pointer.press.wasPressedThisFrame)
             {
-                // Only drags that start inside the game view count.
-                dragging = p.x >= 0f && p.y >= 0f && p.x <= Screen.width && p.y <= Screen.height;
+                // Only drags that start inside the game view count, and not on the test bars.
+                dragging = p.x >= 0f && p.y >= 0f && p.x <= Screen.width && p.y <= Screen.height
+                    && !BitTestBar.Covers(p);
                 lastPointer = p;
                 speed = Vector2.zero;
             }

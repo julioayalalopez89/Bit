@@ -1,0 +1,198 @@
+; One character = one bit. Drawings go from fewer bits to more. "== Name" starts a drawing;
+; "== Name | Other" uses the drawing Other for actions that need standing legs.
+; # body  h head  + ear (dim)  o eye (dark, lights up when closed)  n nose (bright)
+; j jaw (opens to bark)  t tail or antenna (swings)  1 2 3 4 legs, back to front  space empty
+color FFA85C
+== Speck
+t  hh
+####
+1  2
+== Mini
+t   h
+t   hh
+ ####
+ 1  2
+ 1  2
+== Tiny
+t     h
+t     hhh
+ ######
+ ######
+ 1    2
+ 1    2
+== Lines
+          h
+t         hh
+t         hhhhh
+ t        #
+  #########
+  1       2
+  1       2
+  1       2
+== Puppy
+       hhh
+      +hohh
+t     +hhhn
+t     +hjj
+ ########
+ ########
+ 1  2  3 4
+ 1  2  3 4
+== Playing | Puppy
+  tt
+    t
+    ###
+    #####
+    ######  hh
+    ## ####+hhh
+    #   ###+hohn
+    #    ##+jjjj
+   ##   #####
+== Outline
+            hhhh
+           h    h
+t         hh o   hh
+tt        hh      n
+ tt       hh jjjjj
+  #########  #
+  #          #
+  #          #
+  #  #####   #
+  1 1    2   2
+  1 1    2 2 2
+  111    222 2
+== Sausage
+                 hh
+t               +hhhn
+t               +hjjj
+ ###############+##
+ ##################
+ #################
+  1 2         3 4
+== Sitting | Sausage
+      hh
+     +hhhh
+     +hohhh
+     +hhhhhn
+     +hjj
+     ####
+    #####
+    #####
+   ######
+  #######
+  #### ##
+  #### ##
+t ####  #
+ ttt### ###
+== Hound
+              hhhh
+             +hohhh
+t            +hhhhhn
+tt           +hjjj
+ tt ############
+   #############
+   #############
+   ####    #####
+   1 2      3 4
+   1 2      3 4
+   11 22    33 44
+== Big
+               hhhh
+              ++hohh
+ t            ++hhhhhnn
+ tt           ++hhjjjjj
+  tt          ++hhjj
+   tt         +hhhh
+    ###############
+    ###############
+    ###############
+    ######  #######
+    ####     #####
+    1 2      33 4
+    1 2      33 4
+    11 22    33 44
+== Shepherd
+                h  h
+                hh hh
+                hhhhhh
+ t             hhhohhhh
+ tt            hhhhhhhhnn
+ ttt           hhhhjjjjjj
+  ttt          hhhhjjj
+   ttt        hhhhhh
+    #################
+    #################
+    #################
+    ######  #########
+    #####    ######
+    11 2      33 4
+    11 2      33 4
+    11 2      33 4
+    11 22     33 44
+== Detailed
+                 hhhhh
+                hhhhhhh
+ tt            ++hhohhhh
+ ttt          +++hhhhhhhhnn
+  ttt         +++hhhjjjjjjj
+   ttt        +++hhhjjjj
+    ttt       +++hhhhh
+     #################
+     #################
+     #################
+     #################
+     ######    #######
+     #####      ######
+     11 22      33 44
+     11 22      33 44
+     11 22      33 44
+     111 222    333 444
+== Large
+                      hhhhhh
+                      hhhhhh
+                     hhhhhhhh
+  tt               +++hhoohhhhh
+  tttt            ++++hhhhhhhhhhnn
+  tttt            ++++hhhhhhhhhhnn
+   tttt           ++++hhhhjjjjjjjj
+    tttt          ++++hhhhjjjjj
+      ttt         ++++hhhhhh
+       #####################
+       #####################
+       #####################
+       #####################
+       #####################
+       #######     #########
+       #######     #########
+       ######        #######
+       11  22        33 444
+       11  22        33 444
+       11  22        33 444
+       11  22        33 444
+== Giant
+                           hhhhhhhh
+                           hhhhhhhh
+                         hhhhhhhhhhh
+                         hhhhhhhhhhh
+  ttt                   +++hhhohhhhhhh
+  ttttt               +++++hhhhhhhhhhhhnn
+  ttttt               +++++hhhhhhhhhhhhnn
+    tttt              +++++hhhhjjjjjjjjjj
+     ttttt            +++++hhhhjjjjjjj
+     ttttt            +++++hhhhjjjjjjj
+       tttt           +++++hhhhhhhh
+        ###########################
+        ###########################
+        ###########################
+        ###########################
+        ###########################
+        ###########################
+        ###########################
+        ##########      ###########
+        ########         ##########
+        ########         ##########
+        111  222         333  444
+        111  222         333  444
+        111  222         333  444
+        111  222         333  444
+        11111 22222      33333 44444

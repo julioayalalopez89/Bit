@@ -4,17 +4,17 @@ using UnityEngine.InputSystem;
 
 namespace Bit.World
 {
-    // Test tool: a bar at the bottom of the screen to give the animal more or fewer bits,
-    // and a button for each action.
-    // It only changes what is drawn. The soul (Bit's real bits) is never touched or saved from here.
+    // Test tool: a bar at the bottom of the screen to show the character with more or fewer bits,
+    // a button for each action and one for each form.
+    // It only changes what is drawn, until the next real bit arrives. The soul is never touched or saved from here.
     // VoidSetup creates it in the editor and in development builds only.
     public class BitTestBar : MonoBehaviour
     {
-        const int Rows = 2;     // 0 = bits bar, 1 = action buttons
-        static readonly AnimalAction[] Actions = (AnimalAction[])System.Enum.GetValues(typeof(AnimalAction));
+        const int Rows = 3;     // 0 = bits bar, 1 = action buttons, 2 = form buttons
+        static readonly CharacterAction[] Actions = (CharacterAction[])System.Enum.GetValues(typeof(CharacterAction));
         static bool active;
 
-        Animal animal;
+        Character character;
         int dragRow = -1;
         GUIStyle label;
 
@@ -28,7 +28,7 @@ namespace Bit.World
 
         void Update()
         {
-            if (animal == null) animal = FindAnyObjectByType<Animal>();
+            if (character == null) character = FindAnyObjectByType<Character>();
 
             // Read the pointer directly: the project uses only the new Input System, so OnGUI gets no clicks.
             var pointer = Pointer.current;
@@ -44,13 +44,17 @@ namespace Bit.World
                           Mathf.Abs(p.y - area.center.y) <= RowHeight * 0.5f ? 0 : -1;
 
                 for (int i = 0; i < Actions.Length; i++)
-                    if (animal != null && Button(i).Contains(p)) animal.Action = Actions[i];
+                    if (character != null && Button(1, i, Actions.Length).Contains(p)) character.Action = Actions[i];
+
+                var forms = CharacterForm.All;
+                for (int i = 0; i < forms.Length; i++)
+                    if (character != null && Button(2, i, forms.Length).Contains(p)) character.Form = forms[i];
             }
             if (dragRow < 0) return;
 
             Rect track = Track(dragRow);
             float t = Mathf.InverseLerp(track.xMin, track.xMax, p.x);
-            if (animal != null) animal.Bits = Mathf.RoundToInt(Mathf.Lerp(1, animal.MaxBits, t));
+            if (character != null) character.Bits = Mathf.RoundToInt(Mathf.Lerp(1, character.MaxBits, t));
         }
 
         static Rect Row(int row) => new Rect(Screen.width * 0.04f,
@@ -64,11 +68,11 @@ namespace Bit.World
             return new Rect(r.x + text, r.center.y - thick * 0.5f, r.width - text, thick);
         }
 
-        static Rect Button(int i)
+        static Rect Button(int row, int i, int count)
         {
-            Rect r = Row(1);
+            Rect r = Row(row);
             float gap = RowHeight * 0.25f;
-            float width = (r.width - gap * (Actions.Length - 1)) / Actions.Length;
+            float width = (r.width - gap * (count - 1)) / count;
             return new Rect(r.x + i * (width + gap), r.y + r.height * 0.08f, width, r.height * 0.84f);
         }
 
@@ -78,19 +82,25 @@ namespace Bit.World
             if (label == null) label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = false };
             label.fontSize = Mathf.RoundToInt(RowHeight * 0.5f);
 
-            if (animal == null) return;
-            var color = new Color32(0xFF, 0xA8, 0x5C, 0xFF);
-            DrawRow(0, $"Bits  {animal.Bits} / {animal.MaxBits}", animal.Bits, 1, animal.MaxBits, color);
+            if (character == null) return;
+            Color color = character.Form.Color;
+            DrawRow(0, $"Bits  {character.Bits} / {character.MaxBits}", character.Bits, 1, character.MaxBits, color);
 
             label.alignment = TextAnchor.MiddleCenter;
             for (int i = 0; i < Actions.Length; i++)
-            {
-                bool on = animal.Action == Actions[i];
-                Fill(Button(i), on ? (Color)color : color * new Color(1f, 1f, 1f, 0.18f));
-                label.normal.textColor = label.hover.textColor = on ? Color.black : (Color)color;
-                GUI.Label(Button(i), Actions[i].ToString(), label);
-            }
+                DrawButton(Button(1, i, Actions.Length), Actions[i].ToString(), character.Action == Actions[i], color);
+
+            var forms = CharacterForm.All;
+            for (int i = 0; i < forms.Length; i++)
+                DrawButton(Button(2, i, forms.Length), forms[i].Name, character.Form == forms[i], forms[i].Color);
             label.alignment = TextAnchor.MiddleLeft;
+        }
+
+        void DrawButton(Rect rect, string text, bool on, Color color)
+        {
+            Fill(rect, on ? color : color * new Color(1f, 1f, 1f, 0.18f));
+            label.normal.textColor = label.hover.textColor = on ? Color.black : color;
+            GUI.Label(rect, text, label);
         }
 
         void DrawRow(int row, string text, int value, int min, int max, Color color)

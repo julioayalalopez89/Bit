@@ -1,0 +1,179 @@
+; One character = one bit. Drawings go from fewer bits to more. "== Name" starts a drawing.
+; # body  d dark body  b bright body  h head  + dark head or ear  n nose (bright)  o eye (dark, lights up when closed)
+; j jaw (opens to call)  t tail or tentacle (swings)  1 2 3 4 legs, back to front  5 6 7 8 the same legs, dark
+; moves: walk, swim (fish) or drift (tentacles hang and sway)
+color DDE8F2
+moves swim
+== 12 bits
+   d
+   dd
+tddddh
+t   dj
+== 21 bits
+    d
+    d
+   ddddn
+t dddddjj
+t   bbbj
+     d
+== 36 bits
+      d
+     dd
+    dddddnn
+ttdddbddd+h+
+ ttddbbbbjjj
+t      d
+       d
+== 55 bits
+       d
+       d
+       dd
+       ddddd
+    dddddddnn
+tt dddbbdddd+h+
+ ttddddbbbbbjj
+ t    dbbbbb
+        dd
+         d
+== 79 bits
+        d
+        dd
+        dd
+        ddd
+       ddddddd+
+t    ddddddddnnn
+tt  dddbbddddd++h+
+ ttddddddddddd++j
+ ttt ddbbbbbbbjj
+ t        dd
+          dd
+== 120 bits
+          dd
+          dd
+          ddd
+          ddd
+          ddd
+         dddddddd+
+t     ddddddddddnnn+
+tt   ddddbbddddddn+h+
+ tt ddddddddddddd+++++
+  ttddddddddbbbbd+jjj
+ ttt   ddbbbbbbbbjj
+ tt         ddd
+            ddd
+            ddd
+== 164 bits
+           dd
+           ddd
+           ddd
+           dddd
+           dddd
+           dddddd
+         dddddddddd++
+t      ddddddddddddnnn+
+tt    ddddbbbddddddnn+h+
+ tttdddddddbddddddd++++++
+  tttdddddddddddddd+++jj
+  ttttddddbbbbbbbbbjjjj+
+ ttt      dbbbbbbbbb+
+ tt           ddd
+              ddd
+              ddd
+== 220 bits
+              d
+              dd
+             ddd
+             dddd
+             dddd
+             ddddd
+             ddddddd
+           dddddddddddd+d
+         dddddddddddddnnnn
+tt      ddddddddddddddnnnn++
+ttt   ddddddbbbdddddddd+++h++
+ ttttdddddddddddddddddd++++++
+  ttttddddddddddddddddd+++jj+
+  ttttdddddbbbbbbbbbbbbjjjjj
+  ttt      ddbbbbbbbbbbj+
+ ttt            dddd
+                dddd
+                dddd
+                 dd
+== 287 bits
+               ddd
+               ddd
+               ddd
+               dddd
+               dddd
+               ddddd
+               ddddd
+               ddddddddd
+             ddddddddddddd++
+          dddddddddddddddnnnn
+tt       ddddddddddddddddnnnn++
+ttt     ddddddbbbdddddddddnn+++++
+ ttt  ddddddddbbbddddddddd+++++++
+  ttttdddddddddddddddddddd+++++++
+   ttttddddddddddddbbbbbdd++jjjj+
+  ttttt dddddbbbbbbbbbbbbbjjjjj
+  tttt      ddbbbbbbbbbbbb++
+ tttt             ddddd
+ tt               ddddd
+                  ddddd
+                   dddd
+                    d
+== 378 bits
+                  dd
+                  dd
+                  ddd
+                  ddd
+                 ddddd
+                 ddddd
+                 dddddd
+                 dddddd
+                 dddddddddd
+               ddddddddddddddd+d
+            ddddddddddddddddddnn+
+t          ddddddddddddddddddnnnnn+
+ttt       dddddddddddddddddddnnnn+++
+tttt    dddddddbbbbbdddddddddd++++h+++
+ tttt  dddddddddbbbddddddddddd++++++++
+  tttttddddddddddddddddddddddd++++++++
+   tttttddddddddddddddbbbddddd++jjjjj
+   tttttdddddddbbbbbbbbbbbbbbbjjjjjj+
+  ttttt     ddddbbbbbbbbbbbbbbjjj+
+  tttt           bbbbbbbbbbbbb+
+ tttt                dddddd
+                     dddddd
+                     ddddd
+                      dddd
+                       d
+== 491 bits
+                    ddd
+                    ddd
+                    dddd
+                    dddd
+                    ddddd
+                    ddddd
+                    dddddd
+                    dddddd
+                    ddddddd
+                    ddddddddd
+                   ddddddddddddddd+d
+               ddddddddddddddddddd+++
+              dddddddddddddddddddnnnnnd
+tt          dddddddddddddddddddddnnnnn++
+ttt        ddddddddbbddddddddddddnnnnn++++
+ttttt    ddddddddbbbbbbddddddddddd+++++h+++
+ ttttt  ddddddddddbbbbdddddddddddd+++++++++
+  ttttt dddddddddddddddddddddddddd+++++++++
+   tttttdddddddddddddddddddddddddd+++++jjj+
+    tttttdddddddbbbbbbbbbbbbbbbbbb+jjjjjjj+
+   tttttt  ddddddbbbbbbbbbbbbbbbbbjjjjjj
+  tttttt       ddddbbbbbbbbbbbbbbb+j+
+  ttttt             bbbbbbbbbbbbbb
+ tttt                   dddddd
+                        dddddd
+                        dddddd
+                         ddddd
+                         dddd

@@ -1,6 +1,6 @@
 # Bit — Project notes
 
-Last updated: 2026-12-08
+Last updated: 2026-12-26
 
 ## What Bit is
 A Tamagotchi-style AI that learns only from what the player teaches it. It lives in a 3D world made of 0s and 1s, is born in an empty void, and the world builds itself as Bit learns. Its **soul** (knowledge, personality, memories) is a local JSON file that is independent of any game, so it can later move into:
@@ -23,6 +23,12 @@ A Tamagotchi-style AI that learns only from what the player teaches it. It lives
 | The soul file is independent of any game ("each game is just a body") | So the same AI can move between games and the real robot |
 | No AI model (LLM) in v1; learning = weighted word associations + trait/behavior weights | Local, simple, explainable, easy to save. An LLM can be added later that *reads* the soul |
 | Bit never dies; absence becomes a memory | The soul must survive to travel to future games |
+| There is no main animal: a character can be anything (robot, dog, ghost...), up to about 500 bits. Each form is one text file in `Resources/Characters`, with drawings from few bits to many; the largest drawing that fits the soul's `bits` is shown, always flat and facing the camera. For now a tap on the orb gives one bit; teaching can give bits from Step 5. Words still decide the stage | Julio's decision (2026-12-26): no fixed character, biggest about 500 bits. A new form needs no code |
+| The player chooses the form on a screen with arrows (`World/FormPicker.cs`) that opens while the soul has no form. Saved as the optional `form` in `soul.json`; `schemaVersion` stays 1 because old souls still load and other programs can ignore it | Julio wants the player to choose (2026-12-26) |
+| 19 animals: Lion, Wolf, Tiger, Fox, Elephant, Bear, Panda, Deer, Horse, Gorilla, Shark, Dolphin, Orca, Whale, Octopus, Sea Turtle, Jellyfish, Crocodile, Clownfish (plus Dog, Robot, Ghost). Drawn as simple shapes in `tools/characters/land.py` and `sea.py`; `python tools/characters/make.py` turns them into about 11 sizes each. `moves` in the file = walk, swim or drift | Julio's list; one shape gives every size, and a change is easy to redo |
+| Offline limit: 200 bits for now (`offlineBitLimit` on SoulKeeper). A soul that already has more keeps them | Proposed by Claude, Julio has not confirmed the number; it leaves the drawings from 200 to 500 bits for the online world |
+| The orb floats above the character, on the axis the camera turns around | Beside it, it passed in front of the character as the camera turned |
+| The main idea is the character's development through its number of bits. Offline first, with a bit limit; past it, players enter a bigger online world on the web, meet and fight to win more bits; later the characters evolve into 3D, maybe as another game | Julio's vision (2026-12-26); the limit gives players a reason to go online. Details and open points in `design.md` |
 | Growth is based on knowledge, not time (Bit → Nibble → Byte → Kilobyte at 5/20/50 words) | Rewards teaching |
 | Visual style: everything drawn with 0s and 1s | Strong identity, Bit is literally made of data, simple for a solo dev |
 | 3D world with depth, camera orbit, drag to rotate, 3D transitions | Gives depth to the binary world |
@@ -41,14 +47,14 @@ A Tamagotchi-style AI that learns only from what the player teaches it. It lives
 | Glyphs use additive blending (no depth write) | They glow on the dark background and need no sorting |
 | Depth effect: `DepthParallax` on the camera swings it a few degrees around the focus, following the mouse (PC/Web) or phone tilt from the accelerometer (Android), smoothed (up to 20° by 12°). It adds itself to the Main Camera on scene load. `QuitOnEscape` (also self-created) quits on Esc. The orbit camera (Step 4) will feed it a rest pose with `SetRestPose` | Shows the void's depth with almost no code; tilt is measured against a slowly re-centering rest so any holding angle works |
 | The data field is blue, violet and purple instead of dim green: base color #522890, and each glyph gets its own random hue around it (`Hue Variation` on `GlyphRenderer`, default 0.1), computed in the shader from the glyph's phase | Julio wants blue, violet and purple; the color is stable per glyph, with no extra mesh data |
-| A 3D robot head made of 0s and 1s floats in the middle of the void: `GlyphImage` + its own `GlyphRenderer` (drift 0). It draws a text shape from `Art/Shapes/*.txt` (`+` wall from front to back, `#` sticks out in front, `.` sunk in, `*` and `\|` middle of the depth, space empty) or any imported picture (brighter = closer), and turns slowly from side to side | Julio wants to start with a robot face that is not flat and add more images over time; a new one is just a text file or picture, no code. Open question: whether it stays once Bit and the orb arrive (Step 4) |
+| A 3D robot head made of 0s and 1s floats in the middle of the void: `GlyphImage` + its own `GlyphRenderer` (drift 0). It draws a text shape from `Art/Shapes/*.txt` (`+` wall from front to back, `#` sticks out in front, `.` sunk in, `*` and `\|` middle of the depth, space empty) or any imported picture (brighter = closer), and turns slowly from side to side | Julio wants to start with a robot face that is not flat and add more images over time; a new one is just a text file or picture, no code. Removed from the Void scene in Step 4: Julio wants it gone now that Bit is there. `GlyphImage.cs` and `RobotFace.txt` stay in the repo for later images |
 
 ## Status
-- [x] **Step 1: soul core** — `SoulData.cs`, `SoulRules.cs`, `SoulStore.cs`, `SoulKeeper.cs` + 24 tests (all passing). Committed and pushed.
-- [x] **Step 2: Unity project + SoulKeeper in a scene** — Unity 6000.5.4f1 URP project in `game/`, Newtonsoft JSON 3.2.2. SoulKeeper loads and saves the soul in Play mode. To do: set Product Name `Bit` and Company Name in Player settings (still `My project (4)` / `DefaultCompany`); changing them later moves the save folder and starts a new soul.
+- [x] **Step 1: soul core** — `SoulData.cs`, `SoulRules.cs`, `SoulStore.cs`, `SoulKeeper.cs` + 24 tests (30 now, all passing). Committed and pushed.
+- [x] **Step 2: Unity project + SoulKeeper in a scene** — Unity 6000.5.4f1 URP project in `game/`, Newtonsoft JSON 3.2.2. SoulKeeper loads and saves the soul in Play mode. Product Name is `Bit` and Company Name is `JutCode`; changing them later moves the save folder and starts a new soul.
 - [x] **Step 3: glyph renderer** — `Scripts/World/GlyphRenderer.cs`, `GlyphAtlas.cs`, `DataField.cs`, `Art/Shaders/Glyph.shader`. Tested by Julio in Unity: DataField object in Void shows the flickering 0/1 field.
 - [ ] **Step 3b: multi-platform builds** — code written (mesh-based `GlyphRenderer`, `Plugins/WebGL/BitWebSave.jslib`, web sync in `SoulKeeper`, `File.Replace` fallback in `SoulStore`); waiting for Julio's test builds on PC, Web and Android. Julio installs the Hub modules: Web Build Support (installed), Android Build Support with OpenJDK and Android SDK & NDK Tools. Windows Build Support (Mono) is installed.
-- [ ] Step 4: Bit + the orb in the void, orbit camera
+- [ ] **Step 4: the character + the orb in the void, orbit camera** — `Creature/Character.cs`, `Creature/CharacterDrawings.cs`, `World/Orb.cs`, `World/OrbitCamera.cs`, `World/VoidSetup.cs` (creates them on Play, no scene setup). Tap the orb = one more bit, up to the offline limit. 22 forms, chosen by the player. `World/BitTestBar.cs` (editor and development builds only) shows any size, action and form without touching the soul. Tested in a Windows build on 2026-12-26 with simulated taps and drags: choosing, orb taps, dragging and the saved choice work. Waiting for Julio's own test, also on a phone.
 - [ ] Step 5: teaching UI (click + type), praise/correct
 - [ ] Step 6: action loop
 - [ ] Step 7: Bit → Nibble morph + floor assembling
@@ -58,7 +64,7 @@ A Tamagotchi-style AI that learns only from what the player teaches it. It lives
 ```
 winget install Microsoft.DotNet.SDK.8     (only if dotnet --version fails)
 cd D:\GITHUB\activos\Bit\tests\SoulCore.Tests
-dotnet run                                 → expect "24 passed, 0 failed"
+dotnet run                                 → expect "30 passed, 0 failed"
 ```
 **Soul in Unity:**
 1. Set up the project (`game/README.md`), install `com.unity.nuget.newtonsoft-json`, no red errors in the Console.
@@ -68,6 +74,10 @@ dotnet run                                 → expect "24 passed, 0 failed"
 5. Recovery: play twice, close Unity, break `soul.json`, play → warning, `soul.corrupt-*.json` kept, Bit loaded from backup.
 
 ## Pending / open questions
+- Julio's list says 10 aquatic animals but names 9: which is the tenth?
+- Can the player change the form later? For now it is chosen once; only the test bar can choose again
+- Is 200 the right offline limit? How are bits earned offline (teaching, orb, mini-games)?
+- Online: `soul.json` can be edited by hand, so the server must keep its own count of the bits won online and not trust the file
 - Add labels `claude-ready` and `needs-julio` to the Bit repo, create issues for Steps 2–7 on project board #10, add Bit to `PROYECTOS.md`
 - Later: name for the orb? What Bit says at the Bit stage (beeps/binary)?
 

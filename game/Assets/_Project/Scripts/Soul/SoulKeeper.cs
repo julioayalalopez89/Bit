@@ -13,6 +13,8 @@ namespace Bit.Soul
 
         [SerializeField] string defaultName = "Bit";
         [SerializeField] float autosaveSeconds = 30f;
+        [Tooltip("Most bits a character can get in the offline game. More will need the online world.")]
+        [SerializeField] int offlineBitLimit = 200;
 
         public SoulData Soul { get; private set; }
         public SoulStore Store { get; private set; }
@@ -68,6 +70,18 @@ namespace Bit.Soul
             if (r.Accepted) Save(forceBackup: r.StageChanged);
             if (r.StageChanged) StageChanged?.Invoke(r.Stage);
             return r;
+        }
+
+        // Returns how many bits were added: 0 at the offline limit.
+        // Saved by the autosave and on quit, not on every bit.
+        public int AddBits(int amount) => Soul != null ? SoulRules.AddBits(Soul, amount, offlineBitLimit) : 0;
+
+        // Saves the form the player chose.
+        public void ChooseForm(string form)
+        {
+            if (Soul == null || string.IsNullOrWhiteSpace(form)) return;
+            Soul.Form = form;
+            Save();
         }
 
         public void Praise(string action) { SoulRules.Praise(Soul, action); Save(); }

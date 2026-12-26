@@ -57,6 +57,13 @@ static class Program
         Check(soul.Memories.Last().Event == "player_absent" && soul.Memories.Last().Detail == "3 days", "absence of 3 days is remembered");
 
         Console.WriteLine("Store");
+        var grown = SoulRules.CreateNew("Bit", t0);
+        Check(grown.Bits == 1 && SoulRules.AddBits(grown, 5, 10) == 5 && grown.Bits == 6, "bits are added below the limit");
+        Check(SoulRules.AddBits(grown, 9, 10) == 4 && grown.Bits == 10, "bits stop at the limit");
+        Check(SoulRules.AddBits(grown, 1, 10) == 0 && SoulRules.AddBits(grown, -3, 20) == 0 && grown.Bits == 10, "no bits are added at the limit or taken away");
+        grown.Bits = 300;
+        Check(SoulRules.AddBits(grown, 1, 200) == 0 && grown.Bits == 300, "a soul above the limit keeps its bits");
+
         var dir = TempDir();
         var store = new SoulStore(dir);
         Check(store.Load(t0).Source == SoulStore.LoadSource.None, "first launch: no soul");
@@ -66,6 +73,13 @@ static class Program
         Check(loaded.Source == SoulStore.LoadSource.Main && loaded.Soul.Name == "Bit"
               && loaded.Soul.Stage == Stage.Nibble && loaded.Soul.Knowledge.Count == soul.Knowledge.Count,
               "save then load gives the same soul");
+        Check(loaded.Soul.Form == null && !File.ReadAllText(Path.Combine(dir, "soul.json")).Contains("\"form\""), "no form is saved until the player chooses one");
+        var formDir = TempDir();
+        soul.Form = "Sea Turtle";
+        new SoulStore(formDir).Save(soul, t0);
+        Check(new SoulStore(formDir).Load(t0).Soul.Form == "Sea Turtle", "the chosen form is saved");
+        soul.Form = null;
+        Directory.Delete(formDir, true);
         Check(loaded.Soul.Born == t0 && loaded.Soul.Born.Kind == DateTimeKind.Utc, "dates survive as UTC");
         Check(File.ReadAllText(Path.Combine(dir, "soul.json")).Contains("\"stage\": \"Nibble\""), "stage is saved as text, readable from Python");
 

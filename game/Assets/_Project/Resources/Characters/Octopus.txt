@@ -1,0 +1,200 @@
+; One character = one bit. Drawings go from fewer bits to more. "== Name" starts a drawing.
+; # body  d dark body  b bright body  h head  + dark head or ear  n nose (bright)  o eye (dark, lights up when closed)
+; j jaw (opens to call)  t tail or tentacle (swings)  1 2 3 4 legs, back to front  5 6 7 8 the same legs, dark
+; moves: walk, swim (fish) or drift (tentacles hang and sway)
+color E07AC0
+moves drift
+== 12 bits
+ ##
+ jj
+tttt
+tttt
+== 21 bits
+  ##
+  ##
+ttjj t
+tttttt
+tttttt
+== 36 bits
+   ###
+  ####
+  ####
+t  jjt  t
+ttttttttt
+  ttttt
+ t t ttt
+     t
+== 56 bits
+    ####
+    ####
+   ######
+   ######
+    #jj#
+t  ttjjtt  t
+ tttttttttt
+   t tt t
+ ttt tt ttt
+    t  t
+== 84 bits
+      ####
+     ######
+    #######
+    #######
+    ##o##o#
+     ######
+t    t#jj#
+t   ttttttt   t
+ ttt tt tt tttt
+     tt t t
+ t tt t t tt tt
+  tt  t  t  tt
+     t   t
+== 118 bits
+       ####
+      #######
+     ########
+     #########
+     #########
+     ##o###o##
+      #######
+      ##jjj##
+t     tt###tt    tt
+ t  tt tt#tttt   t
+ tttt t t ttt ttt
+      t t t t
+ t  tt  t t tt
+  ttt  tt t   ttt
+       t   t
+      t    tt
+== 164 bits
+         ####
+       #######
+       ########
+      ##########
+      ##########
+      ##########
+      ##o###o###
+      #########
+       ########
+t      t##jj#tt     tt
+tt    tttttttttt    t
+ ttttttttttttt tttttt
+   tt  t t tttt ttt
+      tt t tt t
+     tt  t  t ttt  t
+ ttttt   t  t   tttt
+   t    t   tt
+       tt    t
+       t      t
+== 219 bits
+          #####
+         #######
+        #########
+       ###########
+       ###########
+       ###########
+       ##oo###oo##
+       ##oo###oo##
+       ###########
+        #########
+t       ###jjj###       t
+tt     tttt####ttt     tt
+ tt   tttttt#t#tttt    t
+ tttttt tt t t tt tttttt
+    tt  tttt tt t  tt
+       tt tt tt tt
+      ttt tt tt  tt
+  tttttt  tt tt  ttttttt
+   ttt   tt   tt   ttt
+         tt   tt
+        tt     tt
+== 285 bits
+            #####
+          #########
+         ###########
+         ###########
+        #############
+        #############
+        #############
+        #############
+        ###oo###oo###
+        ###oo###oo###
+         ###########
+         ##########
+tt       #t##jjj##t#       tt
+tt      tttt#t#t#tttt     tt
+ tt    ttttttt#ttttttt    tt
+  ttttttt tttt tttt ttttttt
+    ttt  tt tt tt tt  ttt
+         tt tt tt tt
+        tt  tt tt  tt
+  tt  tttt  t  tt  ttt   tt
+  tttttt   tt   t    tttttt
+    tt     tt   tt     tt
+          tt     tt
+         tt      tt
+          t       t
+== 370 bits
+              #####
+            #########
+           ###########
+          #############
+          ##############
+         ###############
+         ###############
+         ###############
+         ###############
+         ###oo#####oo###
+         ###oo#####oo###
+          #############
+          #############
+           ####jjj####
+tt         tt########t#        tt
+ttt       tttt#####ttttt       tt
+ tt     tttttttt#tttt ttt     tt
+  tttttttt ttttt tt tt ttttttttt
+  ttttttt  tt tt tt tt  ttttttt
+          ttt tt tt  tt
+          tt  tt  tt tt
+         ttt  tt  tt  tt
+  tt   tttt  tt   tt  tttt   tt
+  tttttttt   tt   tt    ttttttt
+    tttt     tt   ttt    tttt
+            tt     tt
+           ttt      tt
+           tt       tt
+                     t
+== 494 bits
+                ######
+              ##########
+             ############
+            ##############
+            ###############
+           ################
+           #################
+          ##################
+          ##################
+          ##################
+          ####ooo####ooo####
+           ###ooo####ooo####
+           ###ooo####ooo###
+           ################
+            ##############
+             ####jjjj#####
+tt          #t###jjjj###t#          tt
+ttt         tttt######ttttt         tt
+ tt       tttttt#tt#tttttttt       ttt
+ ttt     tttttttttt#ttttt ttt     ttt
+  tttttttttt tt ttt tt tt  ttttttttt
+   ttttttt  ttt tt  tt ttt  tttttttt
+            tt  tt  tt  tt
+           ttt  tt  ttt ttt
+           tt   tt  ttt  tt
+   t     tttt   tt  ttt  tttt
+  tttt ttttt   ttt   tt   ttttt  ttt
+   ttttttt     ttt   tt     tttttttt
+     tttt     ttt    ttt      tttt
+              tt      ttt
+             ttt       tt
+             tt        ttt
+             tt         tt

@@ -138,6 +138,15 @@ namespace Bit.Soul
             return true;
         }
 
+        // Gives bits up to a limit chosen by the game. Returns how many were really added.
+        // A soul that already has more than the limit keeps them all.
+        public static int AddBits(SoulData soul, int amount, int limit)
+        {
+            int added = Math.Max(0, Math.Min(amount, limit - soul.Bits));
+            soul.Bits += added;
+            return added;
+        }
+
         public static void AddMemory(SoulData soul, DateTime nowUtc, string evt, string detail)
         {
             soul.Memories.Add(new Memory { Date = nowUtc, Event = evt, Detail = detail });

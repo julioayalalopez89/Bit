@@ -1,0 +1,168 @@
+; One character = one bit. Drawings go from fewer bits to more. "== Name" starts a drawing.
+; # body  d dark body  b bright body  h head  + dark head or ear  n nose (bright)  o eye (dark, lights up when closed)
+; j jaw (opens to call)  t tail or tentacle (swings)  1 2 3 4 legs, back to front  5 6 7 8 the same legs, dark
+; moves: walk, swim (fish) or drift (tentacles hang and sway)
+color 62C98A
+moves swim
+== 12 bits
+ dd#
+ dddhjj
+1  4
+  4
+== 20 bits
+  dd#
+ dddddhn
+bbbbbh
+1  4
+  44
+== 36 bits
+   ##d
+  d#ddd  hh
+ ddddd##hjj
+tbbbbbbb
+11   4
+1   44
+   44
+== 56 bits
+    ##d
+   d##d##   h
+  dddddddd hon
+ ##d##d##hhhjj
+tbbbbbbbbb
+ 1    44
+11    44
+     44
+    44
+    4
+== 79 bits
+     ##d#
+    d##d##
+  ##d##dddd  hho
+  ddddddd###hhhhn
+ ###d##d###hhhjj
+tbbbbbbbbbbb
+ 11     44
+11     44
+1     44
+     44
+    44
+== 120 bits
+      ###d
+     d###d##
+   ##d###d###   hhh
+  dddddddddddd  hhon
+  ##dd###d####hhhhhj
+ ###d####d###hhh jj
+t#bbbbbbbbbbbbb
+  1##########
+ 11      44
+11      444
+       444
+      444
+     444
+      4
+== 162 bits
+      d####d##
+     #d####d###      h
+   ###d####d#####  hhohh
+   dddddddddddddd  hhhhn
+  ###d#####d#####hhhhhjj
+  ###d#####d####hhhh j
+t##########bbbbbhh
+tt1bbbbbbbbbbbbb
+  11       444
+ 11       444
+11       4444
+        4444
+       4444
+      4444
+       44
+== 214 bits
+       d####d##
+      #d####d####
+    ###d####d#####    hhhh
+   ###d##dddddddddd  hhhohh
+   dddddddd##d#####  hhhhhh
+  ####d######d#####hhhhhjjj
+  ####d######d####hhhh
+tt####d#######bbbbbh#
+tttbbbbbbbbbbbbbbbb
+  111 ###########
+ 111        444
+111        4444
+11        4444
+         4444
+        4444
+       4444
+       444
+== 288 bits
+         #####d##
+       #d#####d####
+      ##d#####dd####       hhh
+    ####d######d######   hhhhhh
+    dddddddddddddddddd   hhhohhn
+   ####dd######d####### hhhhhhhn
+   ####d#######d######hhhhhhjjjj
+  #####d#######d#####hhhhh hjj
+  #####d#######d#####hhh
+ttbbbbbbbbbbbbbbbbbbbbb
+   1bbbbbbbbbb#######
+  1111         4444
+ 1111         4444
+1111         4444
+111         44444
+ 1         44444
+          44444
+         44444
+         4444
+         444
+== 379 bits
+           #####d###
+         d######d####
+       ##d######dd#####
+      ###d#######d######      hhhhh
+    #####d#######d#######    hhhoohh
+    ddddddddddddddddddddd   hhhhoohn
+    #####d#######d######## hhhhhhhhh
+   #####d########d#######hhhhhhhjjjj
+   #####d########d######hhhhhhhjjjjj
+  ######d########d######hhhh
+tt##bbbbbbbbbbbbbbbbbbbbbhb
+tttbbbbbbbbbbbbbbbbbbbbbb
+   111#################
+  1111          44444
+ 1111           4444
+1111           44444
+1111          44444
+ 11          44444
+            444444
+           444444
+          444444
+          4444
+          444
+== 438 bits
+           #######d##
+          d#######d###
+        ##d#######d#####
+       ###d#######d######       hhhhh
+     #####d#######d########    hhhoohh
+     ####d########d##dddddd    hhhoohhh
+    ddddddddddddddddddd#####  hhhhhhhhn
+    #####d########d#########hhhhhhhhhh
+   ######d########d#######hhhhhhhhjjjjj
+   ######d########d#######hhhhhh hjj
+  #######d########d#######hhhh
+tt#bbbbbbbbbbbbbbbbbbbbbbbbbb
+ttttbbbbbbbbbbbbbbbbbbbbbbb
+   1111##################
+  11111           44444
+  1111           44444
+ 1111           44444
+1111            44444
+ 11           444444
+             444444
+            444444
+           444444
+          444444
+          44444
+           444

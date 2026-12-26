@@ -23,6 +23,9 @@ namespace Bit.World
             if (Object.FindAnyObjectByType<Character>() == null)
                 new GameObject("Character", typeof(Character)).transform.position = CharacterPosition;
 
+            if (Object.FindAnyObjectByType<FormPicker>() == null)
+                new GameObject("FormPicker", typeof(FormPicker)); // opens by itself until a form is chosen
+
             if (Debug.isDebugBuild && Object.FindAnyObjectByType<BitTestBar>() == null)
                 new GameObject("BitTestBar", typeof(BitTestBar)); // not in the final game
 

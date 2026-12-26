@@ -1,0 +1,112 @@
+; One character = one bit. Drawings go from fewer bits to more. "== Name" starts a drawing.
+; # body  d dark body  b bright body  h head  + dark head or ear  n nose (bright)  o eye (dark, lights up when closed)
+; j jaw (opens to call)  t tail or tentacle (swings)  1 2 3 4 legs, back to front  5 6 7 8 the same legs, dark
+; moves: walk, swim (fish) or drift (tentacles hang and sway)
+color 86B84E
+moves walk
+== 12 bits
+tt###hn
+  234jj
+== 22 bits
+       h  n
+t#####hjjjj
+  12 34
+  12 344
+== 36 bits
+        # h
+ ttt######hhhhn
+tttt122#34jjjj
+    112 344
+== 53 bits
+         #    h
+   t ########hhhhhhn
+ tttt########hjjjjj
+tttttt1 2  34
+      1122 3 44
+== 83 bits
+                 ho
+       #########hhhh    n
+    tt##########hhhhhhhhh
+  tttt##1#####3#4hjjjjjj
+tttttttt1 2   3 4
+       11 2   3 4
+        1122  33 4
+== 117 bits
+            #    #    h
+         ## # ## #  hhoh
+     t t############hhhhhhhhhn
+  t tttt############hhhh
+ ttttttt##1#2####3##4#jjjjjjjj
+tttttttttt1 2    3  4
+         11 22   3  4
+         111 22  33 444
+== 162 bits
+                         hhh
+           #  #  #  #   hhoh
+          #############hhhhhhh     n
+     tttt##############hhhhhhhhhhhhh
+  t ttttt###############hhhh
+ tttttttt###1#2#####33#44#jjjjjjjjj
+ttttttttttt11 22    33 44
+           11 22    3  44
+           111 22   33  444
+           1   2    3   4
+== 218 bits
+                            hhh
+             #  #  #  #    hhoh
+           ###############hhhhhh       n
+      t tt################hhhhhhhhhhhhhn
+  tt ttttt################hhhhhh    hhh
+   ttttttt######2######3##4#hjjjjjjjjjj
+ttttttttttt##1122#####33##4# jjjjjjjjjj
+tttttt       11 22    33  44
+            11  22    33  44
+            111 222   333 4444
+            111  22   333  444
+== 289 bits
+                                  hh
+               #   #   #   #     hho
+              ### ##  ##  ##   hhhhhh
+             ##################hhhhhhhhhhhhhhhn
+       ttttt###################hhhhhhhhhhhhhhhh
+   tt tttttt###################hhhhhh
+   ttttttttt####1##2#############hhjjjjjjjjjjj
+ tttttttttttt##111222######33#44## jjjjjjjjjjj
+ttttttttttttttt11 222     333 444
+               11  22     33   44
+              111  22     33   44
+              1111 2222   3333 4444
+               111  222   333   444
+== 376 bits
+                                       hhh
+                 #    #   #    #      hhoo
+                 ##  ##   ##  ##    hhhhooh
+               #####################hhhhhhh          nn
+        tt   t#####################hhhhhhhhhhhhhhhhhhnn
+    t   tttttt######################hhhhhhhhhhhhhhhhhh
+   tt  ttttttt######################hhhhhhh
+    tttttttttt########2###############hhjjjjjjjjjjjjj
+  ttttttttttttt###11#222#######33##44## jjjjjjjjjjjjj
+tttttttttttttttt#111#222#######33##444
+                 111  22      333  444
+                 11   222     333   44
+                111   222     33    444
+                11111 22222   3333  44444
+                 1     2             4
+== 475 bits
+                                           hhh
+                   #    #    #    #       hhoo
+                   ##   #    #   ##     hhhhooh
+                 ######################hhhhhhhhh          nn
+          t     #######################hhhhhhhhhhhhhhhhhhhnn
+         tttttt########################hhhhhhhhhhhhhhhhhhhhh
+    tt   tttttt########################hhhhhhhhhhhhhhhhhhhh
+    ttttttttttt#########################hhhhhhh
+    ttttttttttt#####11##2#########33###44#hhjjjjjjjjjjjjjjj
+ ttttttttttttttt###111#222########333#444## jjjjjjjjjjjjjjj
+ttttttttttttttttt##111#222########33##444
+ t                 111  222      333   444
+                  111   222      333   444
+                  111   222      333   444
+                  11111  2222    33333  44444
+                  11111  2222    3333   44444

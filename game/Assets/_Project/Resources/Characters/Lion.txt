@@ -1,0 +1,168 @@
+; One character = one bit. Drawings go from fewer bits to more. "== Name" starts a drawing.
+; # body  d dark body  b bright body  h head  + dark head or ear  n nose (bright)  o eye (dark, lights up when closed)
+; j jaw (opens to call)  t tail or tentacle (swings)  1 2 3 4 legs, back to front  5 6 7 8 the same legs, dark
+; moves: walk, swim (fish) or drift (tentacles hang and sway)
+color FFC24D
+moves walk
+== 11 bits
+   hn
+123jj
+1234
+== 22 bits
+    +h
+    +hhn
+t1##++j
+t12 34
+ 12 34
+== 32 bits
+     +h+
+     +hhn
+t####+hjj
+t12##3+
+t12  34
+ 12  34
+== 55 bits
+        +++
+       ++hh
+       ++hhhn
+ t#####++hjj
+t ######+++
+t 12#  34
+t 12   34
+  12   34
+  122  344
+== 84 bits
+          ++++
+          +hhh+
+         ++hhoh
+         ++hhhhn
+ tt######+++hjjj
+tt########++++
+t  12####3#++
+t  12    3#4
+tt 12    3 4
+   12    3 4
+   122   334
+== 120 bits
+            ++++
+           ++h+++
+           ++hhhh
+          +++hhohhn
+    ######+++hhhhh
+ tt########+++hjjj
+t  ########++++++
+t  1#2####33+++
+t  1 2    3344
+tt 1 2    3344
+tt 1 2    3344
+   1 2    3344
+   1122   33 4
+== 160 bits
+               +++
+              ++h+++
+             +++hhhh
+             ++hhhho+
+            +++hhhhhhn
+    ########++++hhhhhh
+  t##########++++hhjj
+tt ##########+++++++
+t  #1#2######3+++++
+t   1#22####33#4#
+t   1 22    33#4
+tt  1 22    33 4
+tt  1 22    33 4
+    1 22    33 4
+    1122    33344
+== 220 bits
+                 ++++
+                ++hh+++
+               +++hhhh+
+               +++hhhhhh
+               +++hhhhoh
+              ++++hhhhhhhn
+     ##########+++hhhhhhh
+  tt###########++++hhhjjj
+ tt ###########++++++++
+t   ############+++++++
+t   11#22#####33#++++
+t   11#22     33#44
+t   11 22     33 44
+tt  11 22     33 44
+ttt 11 22     33 44
+    11 22     33 44
+    11 22     333444
+    11122      33444
+== 290 bits
+                    ++++
+                   ++hh+++
+                  +++hhhh++
+                 ++++hhhhhh
+                 ++++hhhhhh+
+                 ++++hhhhohh n
+                 ++++hhhhhhhhn
+     ############++++hhhhhhhh
+   tt############+++++hhhjjjj
+ ttt#############++++++++++
+ t  ##############+++++++++
+tt  #11#22#######3#+++++++
+t    11#22#######33#4+++
+t    11 22       33#44
+tt   11 22       33 44
+ tt  11 22       33 44
+ttt  11 22       33 44
+ t   11 22       33 44
+     11 22       33 44
+     111222      333444
+     11 222      33 444
+== 370 bits
+                       ++++
+                     +++h++++
+                    +++hhh++++
+                   ++++hhhhhh+
+                   +++++hhhhhh+
+                   ++++hhhhhohh
+                   ++++hhhhhhhhhn
+                ###++++hhhhhhhhhn
+      #############++++hhhhhhhhh
+   tt##############+++++hhhhjjjj
+ ttt ##############+++++++++jjjj
+ t   ###############++++++++++
+ t   #1############3#++++++++
+tt   111#22########33#+++++
+t    111#22#######333#444
+t    111 22       333#444
+ t   111 22       333 444
+ttt  111 22       333 444
+ttt  111 22       333 444
+ t   111 22       333 444
+     111 22       333 444
+     111 222      3333444
+     111 222       333444
+== 495 bits
+                          +++++
+                         +++h++++
+                        +++hhh++++
+                       ++++hhhhhh++
+                      ++++++hhhhhh+
+                      +++++hhhhhhhh+
+                      +++++hhhhhoohh
+                      +++++hhhhhoohhhnn
+                      +++++hhhhhhhhhhnn
+       ###############+++++hhhhhhhhhhh
+     t################++++++hhhhhhhhh
+   ttt################+++++++hhhjjjjj
+ ttt ##################++++++++++++
+ t   ##################+++++++++++
+ t    #1###2##########3#++++++++++
+tt    111#222#########33#+++++++
+tt    111#222########333##444
+tt    111 222        333##444
+tt    111 222        333  444
+ tt   111 222        333  444
+tttt  111 222        333  444
+tttt  111 222        333  444
+ tt   111 222        333  444
+      111 222        333  444
+      111 2222       3333 444
+      11112222       3333 4444
+       11  222        333 444

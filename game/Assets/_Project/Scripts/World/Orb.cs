@@ -49,7 +49,7 @@ namespace Bit.World
             flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 3f);
             glyphs.Intensity = 1f + 0.3f * Mathf.Sin(t / pulseSeconds) + flash;
 
-            if (WasTapped() && SoulKeeper.Instance != null)
+            if (WasTapped() && SoulKeeper.Instance != null && !FormPicker.IsOpen)
             {
                 // At the offline limit it goes dark for a moment instead of flashing.
                 flash = SoulKeeper.Instance.AddBits(1) > 0 ? 1f : -0.8f;

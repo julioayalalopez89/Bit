@@ -10,12 +10,12 @@ A Tamagotchi-style game where a small AI ("Bit") learns only from what the playe
 3. **Stage 3 — Real robot:** a Python program on the Raspberry Pi loads the same soul file.
 
 ### Main idea: the character develops through its bits (Julio, 2026-12-26)
-The number of bits is the heart of the game: more bits = a bigger, more detailed character, up to about 500 bits. There is no main animal: a character can be anything.
+The number of bits is the heart of the game: more bits = a bigger, more detailed character, up to about 500 bits. There is no main animal: a character can be anything. The player chooses its form at the start.
 1. **Offline game (now):** the player raises the character alone. It can grow only up to a **bit limit**.
 2. **Online world (web, later):** to pass the limit, the player enters a bigger world on the web, where characters meet and can fight each other to win more bits.
 3. **3D evolution (later, maybe a separate game):** with enough bits, the character evolves into 3D.
 
-Still open: the offline limit (200 bits for now), how a character gets its form, how bits are earned offline, whether the loser of a fight loses bits, and whether the online world and the 3D game are new stages or part of RoboWar (Stage 2).
+Still open: the offline limit (200 bits for now), how bits are earned offline, whether the loser of a fight loses bits, and whether the online world and the 3D game are new stages or part of RoboWar (Stage 2).
 
 **Core rule:** the soul file is independent of any game. Each game is just a "body".
 

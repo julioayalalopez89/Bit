@@ -82,7 +82,7 @@ namespace Bit.World
             {
                 // Only drags that start inside the game view count, and not on the test bars.
                 dragging = p.x >= 0f && p.y >= 0f && p.x <= Screen.width && p.y <= Screen.height
-                    && !BitTestBar.Covers(p);
+                    && !BitTestBar.Covers(p) && !FormPicker.Covers(p);
                 lastPointer = p;
                 speed = Vector2.zero;
             }

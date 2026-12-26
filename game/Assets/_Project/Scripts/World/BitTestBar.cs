@@ -5,12 +5,12 @@ using UnityEngine.InputSystem;
 namespace Bit.World
 {
     // Test tool: a bar at the bottom of the screen to show the character with more or fewer bits,
-    // a button for each action and one for each form.
+    // a button for each action, and one to choose the form again.
     // It only changes what is drawn, until the next real bit arrives. The soul is never touched or saved from here.
     // VoidSetup creates it in the editor and in development builds only.
     public class BitTestBar : MonoBehaviour
     {
-        const int Rows = 3;     // 0 = bits bar, 1 = action buttons, 2 = form buttons
+        const int Rows = 3;     // 0 = bits bar, 1 = action buttons, 2 = form button
         static readonly CharacterAction[] Actions = (CharacterAction[])System.Enum.GetValues(typeof(CharacterAction));
         static bool active;
 
@@ -21,7 +21,7 @@ namespace Bit.World
         static float RowHeight => Mathf.Max(24f, Screen.height * 0.06f);
 
         // True if a press here (screen pixels, y up) belongs to the bar, not to the camera or the orb.
-        public static bool Covers(Vector2 p) => active && p.y >= 0f && p.y <= RowHeight * (Rows + 0.5f);
+        public static bool Covers(Vector2 p) => active && !FormPicker.IsOpen && p.y >= 0f && p.y <= RowHeight * (Rows + 0.5f);
 
         void OnEnable() => active = true;
         void OnDisable() => active = false;
@@ -29,6 +29,7 @@ namespace Bit.World
         void Update()
         {
             if (character == null) character = FindAnyObjectByType<Character>();
+            if (FormPicker.IsOpen) { dragRow = -1; return; }
 
             // Read the pointer directly: the project uses only the new Input System, so OnGUI gets no clicks.
             var pointer = Pointer.current;
@@ -46,9 +47,7 @@ namespace Bit.World
                 for (int i = 0; i < Actions.Length; i++)
                     if (character != null && Button(1, i, Actions.Length).Contains(p)) character.Action = Actions[i];
 
-                var forms = CharacterForm.All;
-                for (int i = 0; i < forms.Length; i++)
-                    if (character != null && Button(2, i, forms.Length).Contains(p)) character.Form = forms[i];
+                if (Button(2, 0, 1).Contains(p)) FormPicker.Open();
             }
             if (dragRow < 0) return;
 
@@ -78,7 +77,7 @@ namespace Bit.World
 
         void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint) return;
+            if (FormPicker.IsOpen || Event.current.type != EventType.Repaint) return;
             if (label == null) label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = false };
             label.fontSize = Mathf.RoundToInt(RowHeight * 0.5f);
 
@@ -90,9 +89,7 @@ namespace Bit.World
             for (int i = 0; i < Actions.Length; i++)
                 DrawButton(Button(1, i, Actions.Length), Actions[i].ToString(), character.Action == Actions[i], color);
 
-            var forms = CharacterForm.All;
-            for (int i = 0; i < forms.Length; i++)
-                DrawButton(Button(2, i, forms.Length), forms[i].Name, character.Form == forms[i], forms[i].Color);
+            DrawButton(Button(2, 0, 1), character.Form.Name + " - choose another", false, color);
             label.alignment = TextAnchor.MiddleLeft;
         }
 

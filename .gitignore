@@ -6,3 +6,4 @@ obj/
 
 # Unity player builds (PC, Web, Android)
 Builds/
+__pycache__/

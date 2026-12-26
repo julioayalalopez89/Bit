@@ -73,6 +73,13 @@ static class Program
         Check(loaded.Source == SoulStore.LoadSource.Main && loaded.Soul.Name == "Bit"
               && loaded.Soul.Stage == Stage.Nibble && loaded.Soul.Knowledge.Count == soul.Knowledge.Count,
               "save then load gives the same soul");
+        Check(loaded.Soul.Form == null && !File.ReadAllText(Path.Combine(dir, "soul.json")).Contains("\"form\""), "no form is saved until the player chooses one");
+        var formDir = TempDir();
+        soul.Form = "Sea Turtle";
+        new SoulStore(formDir).Save(soul, t0);
+        Check(new SoulStore(formDir).Load(t0).Soul.Form == "Sea Turtle", "the chosen form is saved");
+        soul.Form = null;
+        Directory.Delete(formDir, true);
         Check(loaded.Soul.Born == t0 && loaded.Soul.Born.Kind == DateTimeKind.Utc, "dates survive as UTC");
         Check(File.ReadAllText(Path.Combine(dir, "soul.json")).Contains("\"stage\": \"Nibble\""), "stage is saved as text, readable from Python");
 

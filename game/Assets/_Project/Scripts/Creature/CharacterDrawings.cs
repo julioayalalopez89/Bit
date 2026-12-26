@@ -24,6 +24,10 @@ namespace Bit.Creature
         }
     }
 
+    // How a form gets around. Walk = on legs. Swim = like a fish, the whole body waves.
+    // Drift = floats upright and its tentacles sway.
+    public enum CharacterMoves { Walk, Swim, Drift }
+
     // A form a character can take (robot, dog, ghost...): its color and its drawings, from fewer bits to more.
     // Each .txt file in Resources/Characters is one form, so adding a new one needs no code.
     public class CharacterForm
@@ -33,6 +37,7 @@ namespace Bit.Creature
 
         public string Name;
         public Color Color = Color.white;
+        public CharacterMoves Moves = CharacterMoves.Walk;
         public CharacterDrawing[] Drawings;
 
         public int MaxBits => Drawings[Drawings.Length - 1].Bits;
@@ -97,6 +102,11 @@ namespace Bit.Creature
                          ColorUtility.TryParseHtmlString("#" + line.Substring(6).Trim(), out Color color))
                 {
                     form.Color = color;
+                }
+                else if (line.StartsWith("moves ", StringComparison.Ordinal) &&
+                         Enum.TryParse(line.Substring(6).Trim(), true, out CharacterMoves moves))
+                {
+                    form.Moves = moves;
                 }
             }
             Finish();

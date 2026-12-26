@@ -1,0 +1,164 @@
+; One character = one bit. Drawings go from fewer bits to more. "== Name" starts a drawing.
+; # body  d dark body  b bright body  h head  + dark head or ear  n nose (bright)  o eye (dark, lights up when closed)
+; j jaw (opens to call)  t tail or tentacle (swings)  1 2 3 4 legs, back to front  5 6 7 8 the same legs, dark
+; moves: walk, swim (fish) or drift (tentacles hang and sway)
+color 7FC4F0
+moves swim
+== 11 bits
+   #
+  ##hhh
+t#b  jj
+== 19 bits
+    #
+    ##hh
+  ####hhjh
+tt#b b
+ t
+== 36 bits
+     #
+     ##
+    ####hhh
+   ######hjhh
+tt##bbbbb jjj
+ tt    #
+ t
+== 54 bits
+       #
+       ##
+       ####hhh
+     ######hoh
+t   #######hhhhhh
+tt ##bbbbbb# jjj
+ tt#     #
+ tt     #
+== 84 bits
+        ##
+         ##
+         ###   h
+        ######hhhh
+      #######hhhoh
+     #########hhhhhhh
+tt  ####bbbbbb#hjjjj
+ tt####b#   ##
+  tt#      ##
+ ttt       #
+ t
+== 118 bits
+          ##
+          ###
+          ###
+          #######hhh
+         #######hhhhh
+       #########hhohh
+t     ##########hhhhhhhhh
+tt   ########bbb#hhjjjjj
+ ttt####bbbbbb##
+  tt###       #
+  ttt        ##
+ ttt        ##
+ tt
+== 163 bits
+            ##
+            ###
+            ####
+            #####
+            ########hhhh
+          #########hhhhhh
+        ###########hhhohh
+       ############hhhhhhhhhh
+tt    ##############hhhjj hhh
+tttt #####bbbbbbbbb###   jjj
+ tttt########    ##
+   tt###        ##
+  tttt         ##
+  ttt          ##
+ ttt
+== 220 bits
+              ##
+              ###
+              ####
+              #####
+              ######### hhh
+              ########hhhhhhh
+           ###########hhhhhhh
+         #############hhhhohh
+        ##############hhhhhhhhhhh
+tt      ##############hhhhhhhhhhhh
+tttt   ##########bbbbb#hhhhjjjjj
+ tttt #####bbbbbbbbbbb##
+  tttt#######      ###
+   ttt##          ###
+   tttt           ##
+  tttt           ##
+  ttt
+== 285 bits
+               ###
+                ###
+                ####
+                #####
+                ######
+                ##########hhhhhh
+               ##########hhhhhhhh
+             ############hhhhoohh
+           ##############hhhhoohh
+          ###############hhhhhhhhhhhh
+t        ################hhhhhhhhhhhhhh
+ttt     ##################hhhhhjjjjjjh
+ttttt  ######bbbbbbbbbbbb###hh    jjj
+ ttttt#######bbbbb#######
+  ttttt#####          ###
+    ttt##            ###
+   ttttt            ###
+   tttt             ##
+  tttt
+  ttt
+== 373 bits
+                  ###
+                  ###
+                  ####
+                  #####
+                  ######
+                  #######   ##  hhh
+                   ###########hhhhhhh
+                 ############hhhhhhhhh
+               ##############hhhhoohhh
+             ###############hhhhhoohhh
+            ################hhhhhhhhhhhhh
+           ##################hhhhhhhhhhhhhhh
+tt        ###################hhhhhhhhhhhhhhh
+tttt     ##################b##hhhhhjjjjjjj
+tttttt  #######bbbbbbbbbbbbbb#####
+ tttttt########bbbbbb########
+   tttt########          ###
+    tttt###             ####
+    tttt#t              ###
+   tttttt              ###
+   tttt               ###
+  tttt
+  ttt
+== 470 bits
+                    ###
+                    ####
+                    #####
+                    ######
+                    #######
+                    #######
+                     #############hhhhhh
+                     ############hhhhhhhh
+                   #############hhhhhhhhhh
+                ################hhhhhoohhh
+              ##################hhhhhoohhhh
+             ###################hhhhhhhhhhhh
+            ####################hhhhhhhhhhhhhhhhh
+ t         #####################hhhhhhhhhhhhhhhhh
+tttt      #######################hhhhhhjjjjjjhhhh
+tttttt   ###########bbbbbbbbbbbb###hhhhjjjjjjjj
+ tttttt ########bbbbbbbbbbbbbbbb#####
+  tttttt#########b######    ####
+   ttttt#######             ####
+    ttttt####              ####
+    ttttt#t               ####
+    tttttt                ###
+   tttttt                ###
+   tttt
+  tttt

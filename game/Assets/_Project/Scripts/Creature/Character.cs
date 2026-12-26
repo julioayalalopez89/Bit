@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Bit.Creature
 {
-    public enum CharacterAction { Idle, Walk, Jump, Bark, Sleep }
+    public enum CharacterAction { Idle, Walk, Jump, Call, Sleep }
 
     // A flat character made of 0s and 1s that always faces the camera. Its form (robot, dog, ghost...) can be anything:
     // the drawings come from text files (see CharacterForm).
@@ -15,7 +15,7 @@ namespace Bit.Creature
     [RequireComponent(typeof(GlyphRenderer))]
     public class Character : MonoBehaviour
     {
-        const int SoundBits = 3; // little bits that fly out of the mouth when it barks
+        const int SoundBits = 3; // little bits that fly out of the mouth when it calls
 
         [Tooltip("Most space it fills, in world units: width and height. On a narrow screen it uses less width.")]
         [SerializeField] Vector2 fitSize = new Vector2(7f, 4.4f);
@@ -48,7 +48,7 @@ namespace Bit.Creature
         {
             public GlyphInstance glyph;
             public char part;
-            public float reach; // tail: 0 = root, 1 = tip. Legs: 0 = hip, 1 = foot
+            public float reach; // tail: 0 = where it joins the body, 1 = tip. Legs: 0 = hip, 1 = foot
         }
 
         CharacterForm form;
@@ -57,7 +57,8 @@ namespace Bit.Creature
         readonly List<float> flying = new List<float>(); // when each new bit left the orb
         int soulBits = -1;       // the soul's bits last seen
         float fitWidth;
-        bool hasHead;            // false = seen from the front: the eyes and mouth belong to the body
+        bool hasHead;            // true = the head moves on its own; false = it is part of the body
+        bool flatTail;           // the tail lies flat, so it swings up and down
         GlyphRenderer glyphs;
         Transform cam;
         Pixel[] pixels;          // from the middle of the body outward
@@ -116,7 +117,7 @@ namespace Bit.Creature
             if (Camera.main != null) cam = Camera.main.transform;
             glyphs = GetComponent<GlyphRenderer>();
             fitWidth = FitWidth();
-            Form = CharacterForm.Find("Robot"); // for now; how a character gets its form is not decided yet
+            Form = CharacterForm.Find("Robot"); // until the player has chosen
             if (form == null) { Debug.LogError("[Character] No forms in Resources/Characters."); enabled = false; }
         }
 
@@ -124,8 +125,13 @@ namespace Bit.Creature
         {
             keeper = SoulKeeper.Instance;
             orb = FindAnyObjectByType<Orb>();
+            if (keeper != null && keeper.Soul != null && !string.IsNullOrEmpty(keeper.Soul.Form))
+                Form = CharacterForm.Find(keeper.Soul.Form);
             FollowSoul();
         }
+
+        // Shows the soul's real bits again.
+        public void ShowSoul() => soulBits = -1;
 
         // Only reacts when the soul changes, so the test bar can show other sizes meanwhile.
         void FollowSoul()
@@ -217,7 +223,7 @@ namespace Bit.Creature
                 if (asleep) now[i].brightness *= 0.6f;
             }
             current = now;
-            if (action == CharacterAction.Bark) now = WithSound(now, time);
+            if (action == CharacterAction.Call) now = WithSound(now, time);
             glyphs.SetGlyphs(flying.Count > 0 ? WithFlyingBits(now) : now);
         }
 
@@ -230,8 +236,24 @@ namespace Bit.Creature
             bool head = hasHead && (part == 'h' || part == '+' || part == 'o' || part == 'n' || part == 'j');
             float legLength = hip - ground;
 
+            bool walks = form.Moves == CharacterMoves.Walk;
             if (part == 't' && action != CharacterAction.Sleep)
-                p.x += Mathf.Sin(Time.time * 2f * Mathf.PI / Mathf.Max(0.05f, wagSeconds)) * wagWidth * pixel.reach;
+            {
+                // Water animals swing the tail slower; tentacles bend like a wave from top to tip.
+                float a = Time.time * 2f * Mathf.PI / Mathf.Max(0.05f, walks ? wagSeconds : wagSeconds * 2.5f);
+                if (form.Moves == CharacterMoves.Drift) a -= pixel.reach * 2.5f - p.x;
+                float swing = Mathf.Sin(a) * wagWidth * pixel.reach;
+                if (flatTail) p.y += swing;
+                else p.x += swing;
+            }
+            if (!walks)
+            {
+                // Floating: the whole body goes up and down, and fish also wave from head to tail.
+                float t = Time.time * 1.6f;
+                p.y += Mathf.Sin(t) * 0.12f;
+                if (form.Moves == CharacterMoves.Swim && action != CharacterAction.Sleep)
+                    p.y += Mathf.Sin(t * 2f + p.x) * (action == CharacterAction.Walk ? 0.14f : 0.05f);
+            }
 
             switch (action)
             {
@@ -247,7 +269,7 @@ namespace Bit.Creature
                         p.x += Mathf.Sin(a) * pixel.reach * Mathf.Min(legLength * 0.6f, 0.45f);
                         p.y += Mathf.Max(0f, Mathf.Cos(a)) * pixel.reach * Mathf.Min(legLength * 0.35f, 0.3f);
                     }
-                    else
+                    else if (walks)
                     {
                         p.y += Mathf.Abs(Mathf.Sin(a)) * 0.07f;
                         if (head) p.y += Mathf.Sin(a * 2f) * 0.05f;
@@ -273,9 +295,9 @@ namespace Bit.Creature
                     }
                     break;
                 }
-                case CharacterAction.Bark:
+                case CharacterAction.Call:
                 {
-                    float open = BarkOpen(time);
+                    float open = CallOpen(time);
                     if (head) p += new Vector3(0.12f, 0.14f, 0f) * open;
                     if (part == 'j') p.y -= open * step * 1.4f;
                     else if (!leg && !head) p.x -= open * 0.05f;
@@ -301,8 +323,8 @@ namespace Bit.Creature
             return p;
         }
 
-        // Two barks, then a pause. 0 = mouth closed, 1 = open.
-        float BarkOpen(float time)
+        // Two calls, then a pause. 0 = mouth closed, 1 = open.
+        float CallOpen(float time)
         {
             float c = Mathf.Repeat(time, Mathf.Max(0.8f, barkSeconds));
             return Pulse(c, 0.1f) + Pulse(c, 0.45f);
@@ -360,24 +382,26 @@ namespace Bit.Creature
         void Build()
         {
             string[] rows = picture.Rows;
+            bool sideView = false; // it has a head drawn in front of the body
             int cols = 0;
             foreach (string row in rows) cols = Mathf.Max(cols, row.Length);
             step = Mathf.Min(maxPixelStep, fitWidth / cols, fitSize.y / rows.Length);
 
-            int tailTop = int.MaxValue, tailBottom = 0, legTop = int.MaxValue;
+            int legTop = int.MaxValue;
             legCount = 0;
-            hasHead = false;
             for (int r = 0; r < rows.Length; r++)
             {
-                foreach (char p in rows[r])
+                foreach (char mark in rows[r])
                 {
-                    if (p == 'h') hasHead = true;
-                    if (p == 't') { tailTop = Mathf.Min(tailTop, r); tailBottom = r; }
+                    char p = PartOf(mark);
+                    if (p == 'h') sideView = true;
                     if (p < '1' || p > '4') continue;
                     legTop = Mathf.Min(legTop, r);
                     legCount = Mathf.Max(legCount, p - '0');
                 }
             }
+
+            hasHead = sideView && form.Moves == CharacterMoves.Walk;
 
             float Y(float row) => ((rows.Length - 1) * 0.5f - row) * step;
             ground = Y(rows.Length - 1);
@@ -392,14 +416,14 @@ namespace Bit.Creature
             {
                 for (int c = 0; c < rows[r].Length; c++)
                 {
-                    char part = rows[r][c];
-                    if (part == ' ') continue;
+                    char mark = rows[r][c];
+                    if (mark == ' ') continue;
+                    char part = PartOf(mark);
 
                     var position = new Vector3((c - (cols - 1) * 0.5f) * step, Y(r), 0f);
                     float reach = 0f;
-                    if (part == 't') reach = (tailBottom + 1f - r) / (tailBottom + 1f - tailTop);
-                    else if (part >= '1' && part <= '4') reach = (r - legTop + 1f) / (rows.Length - legTop);
-                    else if (part == '#' || !hasHead) bodyRight = Mathf.Max(bodyRight, position.x);
+                    if (part >= '1' && part <= '4') reach = (r - legTop + 1f) / (rows.Length - legTop);
+                    else if (part == '#' || part == 't' || !sideView) bodyRight = Mathf.Max(bodyRight, position.x);
                     else
                     {
                         headLeft = Mathf.Min(headLeft, position.x);
@@ -416,7 +440,7 @@ namespace Bit.Creature
                             position = position,
                             size = step * 1.15f,
                             glyph = rng.Next(2),
-                            brightness = part == '+' ? 0.35f : part == 'o' ? 0f : part == 'n' ? 1.8f : 0.9f,
+                            brightness = Brightness(mark),
                             phase = (float)rng.NextDouble(),
                             flicker = (float)rng.NextDouble(),
                         },
@@ -424,7 +448,8 @@ namespace Bit.Creature
                 }
             }
 
-            if (!hasHead)
+            SetTailReach(list);
+            if (!sideView)
             {
                 headLeft = bodyRight;
                 headBottom = ground;
@@ -440,6 +465,58 @@ namespace Bit.Creature
                 return order != 0 ? order : p.x.CompareTo(q.x);
             });
             pixels = list.ToArray();
+        }
+
+        // Some marks are only a darker or brighter version of a part.
+        static char PartOf(char mark)
+        {
+            if (mark == 'd' || mark == 'b') return '#';
+            return mark >= '5' && mark <= '8' ? (char)(mark - 4) : mark;
+        }
+
+        static float Brightness(char mark)
+        {
+            switch (mark)
+            {
+                case 'o': return 0f;
+                case 'n': return 1.8f;
+                case 'b': return 1.5f;
+                case '+': case 'd': case '5': case '6': case '7': case '8': return 0.35f;
+                default: return 0.9f;
+            }
+        }
+
+        // A tail or tentacle swings more the further it is from the body, whatever way it points.
+        void SetTailReach(List<Pixel> list)
+        {
+            float far = 0f, left = float.MaxValue, right = float.MinValue, low = float.MaxValue, high = float.MinValue;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].part != 't') continue;
+                Pixel tail = list[i];
+                Vector3 p = tail.glyph.position;
+                float near = float.MaxValue;
+                foreach (var other in list)
+                    if (other.part != 't') near = Mathf.Min(near, (other.glyph.position - p).sqrMagnitude);
+                tail.reach = near < float.MaxValue ? Mathf.Sqrt(near) : 0f;
+                list[i] = tail;
+                far = Mathf.Max(far, tail.reach);
+                left = Mathf.Min(left, p.x);
+                right = Mathf.Max(right, p.x);
+                low = Mathf.Min(low, p.y);
+                high = Mathf.Max(high, p.y);
+            }
+            if (far <= 0f) return;
+
+            flatTail = form.Moves == CharacterMoves.Swim ||
+                       form.Moves == CharacterMoves.Walk && right - left > 2f * (high - low);
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].part != 't') continue;
+                Pixel tail = list[i];
+                tail.reach /= far;
+                list[i] = tail;
+            }
         }
     }
 }

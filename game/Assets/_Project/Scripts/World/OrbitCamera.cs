@@ -1,3 +1,4 @@
+using Bit.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -62,7 +63,7 @@ namespace Bit.World
                 speed *= Mathf.Exp(-friction * dt);
                 sinceDrag += dt;
                 if (sinceDrag >= autoDelay) auto = Mathf.MoveTowards(auto, 1f, dt * 0.5f);
-                yaw += autoSpeed * auto * dt;
+                if (GameScreen.Current == Screens.Home) yaw += autoSpeed * auto * dt;
             }
 
             yaw = Mathf.Repeat(yaw, 360f);
@@ -82,7 +83,8 @@ namespace Bit.World
             {
                 // Only drags that start inside the game view count, and not on the test bars.
                 dragging = p.x >= 0f && p.y >= 0f && p.x <= Screen.width && p.y <= Screen.height
-                    && !BitTestBar.Covers(p) && !FormPicker.Covers(p);
+                    && !BitTestBar.Covers(p) && !FormPicker.Covers(p)
+                    && GameScreen.Current == Screens.Home && !CareScreen.Covers(p);
                 lastPointer = p;
                 speed = Vector2.zero;
             }

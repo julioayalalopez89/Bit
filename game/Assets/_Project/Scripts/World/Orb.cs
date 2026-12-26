@@ -1,11 +1,11 @@
-using Bit.Soul;
+using Bit.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Bit.World
 {
     // The glowing orb: the only object in the void when Bit is born, and the first thing it can learn about.
-    // A small hollow ball of 0s and 1s that spins, floats and pulses. Tapping it gives the character one more bit, up to the offline limit.
+    // A small hollow ball of 0s and 1s that spins, floats and pulses. Tapping it feeds the character, which gives it one bit. It hides while the character plays or fights.
     [RequireComponent(typeof(GlyphRenderer))]
     public class Orb : MonoBehaviour
     {
@@ -49,11 +49,10 @@ namespace Bit.World
             flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 3f);
             glyphs.Intensity = 1f + 0.3f * Mathf.Sin(t / pulseSeconds) + flash;
 
-            if (WasTapped() && SoulKeeper.Instance != null && !FormPicker.IsOpen)
-            {
-                // At the offline limit it goes dark for a moment instead of flashing.
-                flash = SoulKeeper.Instance.AddBits(1) > 0 ? 1f : -0.8f;
-            }
+            if (GameScreen.Current != Screens.Home) glyphs.Intensity = 0f;
+
+            // It goes dark for a moment instead of flashing when the character is full.
+            if (WasTapped() && GameScreen.Is(Screens.Home)) flash = CareScreen.FeedFromOrb() ? 1f : -0.8f;
         }
 
         bool WasTapped()

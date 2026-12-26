@@ -15,5 +15,7 @@
     <Compile Include="../../game/Assets/_Project/Scripts/Soul/SoulData.cs" />
     <Compile Include="../../game/Assets/_Project/Scripts/Soul/SoulRules.cs" />
     <Compile Include="../../game/Assets/_Project/Scripts/Soul/SoulStore.cs" />
+    <Compile Include="../../game/Assets/_Project/Scripts/Soul/CareRules.cs" />
+    <Compile Include="../../game/Assets/_Project/Scripts/Battle/Battle.cs" />
   </ItemGroup>
 </Project>

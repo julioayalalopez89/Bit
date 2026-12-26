@@ -1,10 +1,11 @@
 using Bit.Creature;
+using Bit.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Bit.World
 {
-    // Test tool: a bar at the bottom of the screen to show the character with more or fewer bits,
+    // Test tool, opened with the "Test" button at the top right: a bar at the bottom of the screen to show the character with more or fewer bits,
     // a button for each action, and one to choose the form again.
     // It only changes what is drawn, until the next real bit arrives. The soul is never touched or saved from here.
     // VoidSetup creates it in the editor and in development builds only.
@@ -13,6 +14,11 @@ namespace Bit.World
         const int Rows = 3;     // 0 = bits bar, 1 = action buttons, 2 = form button
         static readonly CharacterAction[] Actions = (CharacterAction[])System.Enum.GetValues(typeof(CharacterAction));
         static bool active;
+
+        // True while it is open. The normal buttons are hidden then.
+        public static bool Active => active;
+
+        static Rect Toggle => new Rect(GameUi.Left + GameUi.Width - GameUi.Unit * 1.6f, GameUi.Top, GameUi.Unit * 1.6f, GameUi.Unit * 0.65f);
 
         Character character;
         int dragRow = -1;
@@ -23,13 +29,19 @@ namespace Bit.World
         // True if a press here (screen pixels, y up) belongs to the bar, not to the camera or the orb.
         public static bool Covers(Vector2 p) => active && !FormPicker.IsOpen && p.y >= 0f && p.y <= RowHeight * (Rows + 0.5f);
 
-        void OnEnable() => active = true;
         void OnDisable() => active = false;
 
         void Update()
         {
-            if (character == null) character = FindAnyObjectByType<Character>();
-            if (FormPicker.IsOpen) { dragRow = -1; return; }
+            if (character == null) character = VoidSetup.Main;
+            if (!GameScreen.Is(Screens.Home)) { dragRow = -1; return; }
+            if (GameUi.PointerDown(out Vector2 down) && Toggle.Contains(down))
+            {
+                active = !active;
+                if (!active && character != null) character.ShowSoul();
+                return;
+            }
+            if (!active) return;
 
             // Read the pointer directly: the project uses only the new Input System, so OnGUI gets no clicks.
             var pointer = Pointer.current;
@@ -77,7 +89,9 @@ namespace Bit.World
 
         void OnGUI()
         {
-            if (FormPicker.IsOpen || Event.current.type != EventType.Repaint) return;
+            if (FormPicker.IsOpen || GameScreen.Current != Screens.Home || Event.current.type != EventType.Repaint) return;
+            if (character != null) GameUi.Button(Toggle, active ? "Close" : "Test", null, character.Form.Color, false);
+            if (!active) return;
             if (label == null) label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = false };
             label.fontSize = Mathf.RoundToInt(RowHeight * 0.5f);
 

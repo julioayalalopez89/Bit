@@ -58,7 +58,7 @@ namespace Bit.World
 
         void Show()
         {
-            character = FindAnyObjectByType<Character>();
+            character = VoidSetup.Main;
             if (character == null || CharacterForm.All.Length == 0) return;
             open = true;
             openedFrame = Time.frameCount;

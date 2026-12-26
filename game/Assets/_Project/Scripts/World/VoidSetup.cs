@@ -1,5 +1,6 @@
 using Bit.Creature;
 using Bit.Soul;
+using Bit.UI;
 using UnityEngine;
 
 namespace Bit.World
@@ -12,6 +13,9 @@ namespace Bit.World
         static readonly Vector3 CharacterPosition = new Vector3(0f, -0.8f, 0f);
         static readonly Vector3 OrbPosition = new Vector3(0f, 3.9f, 0f);
 
+        // The player's character. In a fight there is another one.
+        public static Character Main { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
         {
@@ -20,8 +24,15 @@ namespace Bit.World
             if (Object.FindAnyObjectByType<Orb>() == null)
                 new GameObject("Orb", typeof(Orb)).transform.position = OrbPosition;
 
-            if (Object.FindAnyObjectByType<Character>() == null)
-                new GameObject("Character", typeof(Character)).transform.position = CharacterPosition;
+            Main = Object.FindAnyObjectByType<Character>();
+            if (Main == null)
+            {
+                Main = new GameObject("Character", typeof(Character)).GetComponent<Character>();
+                Main.transform.position = CharacterPosition;
+            }
+
+            if (Object.FindAnyObjectByType<CareScreen>() == null)
+                new GameObject("GameScreens", typeof(CareScreen), typeof(PlayScreen), typeof(FightScreen));
 
             if (Object.FindAnyObjectByType<FormPicker>() == null)
                 new GameObject("FormPicker", typeof(FormPicker)); // opens by itself until a form is chosen

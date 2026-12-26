@@ -20,7 +20,10 @@ namespace Bit.Soul
         public SoulStore Store { get; private set; }
         public event Action<Stage> StageChanged;
 
-        float sinceSave;
+        public int OfflineBitLimit => offlineBitLimit;
+        public bool AtLimit => Soul != null && Soul.Bits >= offlineBitLimit;
+
+        float sinceSave, sinceNeeds;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         // From Plugins/WebGL/BitWebSave.jslib. On the web, persistentDataPath is in IndexedDB
@@ -49,6 +52,7 @@ namespace Bit.Soul
             }
 
             Soul = result.Soul ?? SoulRules.CreateNew(defaultName, now);
+            CareRules.PassAbsence(Soul, now);
             SoulRules.OnPlayerReturn(Soul, now);
             Save(forceBackup: result.Source == SoulStore.LoadSource.Backup);
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -60,6 +64,11 @@ namespace Bit.Soul
 
         void Update()
         {
+            if (Soul == null) return;
+            // Once a second: smaller steps would be lost in the rounding.
+            sinceNeeds += Mathf.Min(Time.unscaledDeltaTime, 1f);
+            if (sinceNeeds >= 1f) { CareRules.PassTime(Soul, sinceNeeds); sinceNeeds = 0f; }
+
             sinceSave += Time.unscaledDeltaTime;
             if (sinceSave >= autosaveSeconds) Save();
         }
@@ -75,6 +84,37 @@ namespace Bit.Soul
         // Returns how many bits were added: 0 at the offline limit.
         // Saved by the autosave and on quit, not on every bit.
         public int AddBits(int amount) => Soul != null ? SoulRules.AddBits(Soul, amount, offlineBitLimit) : 0;
+
+        // Taking care of the character (see CareRules). Each one is saved right away.
+        public bool Feed(out int bits)
+        {
+            bits = 0;
+            return Soul != null && Saved(CareRules.Feed(Soul, offlineBitLimit, out bits));
+        }
+
+        public bool StartPlay() => Soul != null && Saved(CareRules.StartPlay(Soul));
+        public bool StartFight() => Soul != null && Saved(CareRules.StartFight(Soul));
+
+        // These return the bits won.
+        public int FinishPlay(int caught)
+        {
+            int bits = CareRules.FinishPlay(Soul, caught, offlineBitLimit);
+            Save();
+            return bits;
+        }
+
+        public int FinishFight(bool won, string opponent, int opponentBits)
+        {
+            int bits = CareRules.FinishFight(Soul, won, opponent, opponentBits, offlineBitLimit, DateTime.UtcNow);
+            Save();
+            return bits;
+        }
+
+        bool Saved(bool changed)
+        {
+            if (changed) Save();
+            return changed;
+        }
 
         // Saves the form the player chose.
         public void ChooseForm(string form)
@@ -101,7 +141,12 @@ namespace Bit.Soul
         // Called from JavaScript when the browser tab is hidden or closed.
         void OnPageHidden() { Save(); }
 
-        void OnApplicationPause(bool paused) { if (paused) Save(); }
+        void OnApplicationPause(bool paused) 
+        {
+            if (Soul == null) return;
+            if (paused) Save();
+            else CareRules.PassAbsence(Soul, DateTime.UtcNow); // back from another app on the phone
+        }
         void OnApplicationQuit() { Save(); }
     }
 }

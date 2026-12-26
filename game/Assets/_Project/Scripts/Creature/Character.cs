@@ -53,6 +53,9 @@ namespace Bit.Creature
 
         CharacterForm form;
         SoulKeeper keeper;
+        bool wild;               // an opponent: it does not follow the soul
+        float room = 1f, flash;
+        Vector3 home;
         Orb orb;
         readonly List<float> flying = new List<float>(); // when each new bit left the orb
         int soulBits = -1;       // the soul's bits last seen
@@ -75,6 +78,64 @@ namespace Bit.Creature
         Vector3 mouth;
 
         public int MaxBits => form.MaxBits;
+
+        // Where it usually is. The other screens move it from there.
+        public Vector3 Home => home;
+        // How far it is from home, on the plane that faces the camera: x = right, y = up.
+        public Vector3 Place { get; set; }
+        public bool LooksLeft { get; set; }
+        // When it walks, it stays in its place instead of going to both sides.
+        public bool OnTheSpot { get; set; }
+        // Width and height of the drawing now, in world units.
+        public Vector2 DrawnSize { get; private set; }
+
+        // The part of its usual space it fills: 1 = all, 0.5 = half as wide and high.
+        public float Room
+        {
+            get => room;
+            set
+            {
+                if (Mathf.Approximately(value, room)) return;
+                room = value;
+                fitWidth = FitWidth();
+                Build();
+                StartMorph();
+                shown = Mathf.Min(bits, pixels.Length);
+            }
+        }
+
+        // Back to how it is at home.
+        public void ResetPlace()
+        {
+            Place = Vector3.zero;
+            LooksLeft = OnTheSpot = false;
+            Room = 1f;
+            Action = CharacterAction.Idle;
+        }
+
+        // Lights up (or goes dark, below 0) for a moment.
+        public void Flash(float amount) => flash = amount;
+
+        // An opponent: another character that is not the player's.
+        public static Character CreateWild(CharacterForm form, int bits, Vector3 home)
+        {
+            var made = new GameObject("Wild " + form.Name, typeof(Character)).GetComponent<Character>();
+            made.wild = true;
+            made.transform.position = made.home = home;
+            made.fitWidth = made.FitWidth();
+            made.Form = form;
+            made.Bits = bits;
+            return made;
+        }
+
+        // The place under a point of the screen (pixels, y up).
+        public Vector3 ScreenToPlace(Vector2 screenPoint)
+        {
+            if (Camera.main == null) return Vector3.zero;
+            Ray ray = Camera.main.ScreenPointToRay(screenPoint);
+            var plane = new Plane(transform.forward, home);
+            return plane.Raycast(ray, out float far) ? Quaternion.Inverse(transform.rotation) * (ray.GetPoint(far) - home) : Vector3.zero;
+        }
 
         public CharacterForm Form
         {
@@ -123,6 +184,8 @@ namespace Bit.Creature
 
         void Start()
         {
+            if (wild) return;
+            home = transform.position;
             keeper = SoulKeeper.Instance;
             orb = FindAnyObjectByType<Orb>();
             if (keeper != null && keeper.Soul != null && !string.IsNullOrEmpty(keeper.Soul.Form))
@@ -136,6 +199,7 @@ namespace Bit.Creature
         // Only reacts when the soul changes, so the test bar can show other sizes meanwhile.
         void FollowSoul()
         {
+            if (wild) return;
             int now = keeper != null && keeper.Soul != null ? keeper.Soul.Bits : 1;
             if (now == soulBits) return;
             if (soulBits >= 0 && now > soulBits && orb != null) flying.Add(Time.time);
@@ -144,13 +208,18 @@ namespace Bit.Creature
         }
 
         // The width it can use, so it is not cut off on a phone held upright.
-        float FitWidth()
+        float FitWidth() => Mathf.Clamp(VisibleWidth * 0.8f, 1f, fitSize.x) * room;
+
+        // How much of the world the screen shows from side to side, where the character is.
+        public float VisibleWidth
         {
-            var camera = Camera.main;
-            if (camera == null) return fitSize.x;
-            float distance = Vector3.Distance(camera.transform.position, transform.position);
-            float visible = 2f * distance * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) * camera.aspect;
-            return Mathf.Clamp(visible * 0.8f, 1f, fitSize.x);
+            get
+            {
+                var camera = Camera.main;
+                if (camera == null) return fitSize.x;
+                float distance = Vector3.Distance(camera.transform.position, home);
+                return 2f * distance * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) * camera.aspect;
+            }
         }
 
         void ChoosePicture()
@@ -197,10 +266,13 @@ namespace Bit.Creature
             }
 
             if (cam != null) transform.rotation = Quaternion.Euler(0f, cam.eulerAngles.y, 0f);
+            transform.position = home + transform.rotation * Place;
+            flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 3f);
+            glyphs.Intensity = 1f + flash;
 
             float time = Time.time - actionStart;
-            float turnTo = 1f, walkX = 0f;
-            if (action == CharacterAction.Walk)
+            float turnTo = LooksLeft ? -1f : 1f, walkX = 0f;
+            if (action == CharacterAction.Walk && !OnTheSpot)
             {
                 float a = time * 2f * Mathf.PI / Mathf.Max(0.1f, walkSeconds);
                 walkX = Mathf.Sin(a) * walkRange;
@@ -316,6 +388,12 @@ namespace Bit.Creature
                         p.y -= Mathf.Max(0f, headBottom - drop - (ground + step * 0.2f));
                     }
                     else p.y = ground + (p.y - ground) * (1f + 0.06f * Mathf.Sin(time * 1.8f)); // breathing
+                    // A long tail or trunk lies along the ground instead of hanging below it.
+                    if (walks && p.y < ground)
+                    {
+                        p.x += Mathf.Sign(p.x) * (ground - p.y);
+                        p.y = ground;
+                    }
                     p.x -= headForward * 0.5f;
                     break;
                 }
@@ -385,7 +463,8 @@ namespace Bit.Creature
             bool sideView = false; // it has a head drawn in front of the body
             int cols = 0;
             foreach (string row in rows) cols = Mathf.Max(cols, row.Length);
-            step = Mathf.Min(maxPixelStep, fitWidth / cols, fitSize.y / rows.Length);
+            step = Mathf.Min(maxPixelStep * Mathf.Sqrt(room), fitWidth / cols, fitSize.y * room / rows.Length);
+            DrawnSize = new Vector2(cols, rows.Length) * step;
 
             int legTop = int.MaxValue;
             legCount = 0;

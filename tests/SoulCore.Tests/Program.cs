@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Bit.Battle;
 using Bit.Soul;
 
 // Tiny test runner for the soul core. Run: dotnet run
@@ -64,6 +65,51 @@ static class Program
         grown.Bits = 300;
         Check(SoulRules.AddBits(grown, 1, 200) == 0 && grown.Bits == 300, "a soul above the limit keeps its bits");
 
+        Console.WriteLine("Care");
+        var pet = SoulRules.CreateNew("Bit", t0);
+        Check(!CareRules.Feed(pet, 200, out int fed) && fed == 0 && pet.Bits == 1, "a full character does not eat");
+        CareRules.PassTime(pet, 4 * 3600);
+        Check(Math.Abs(pet.Needs.Energy - 0.5f) < 0.001f, "half of the energy is gone after 4 hours");
+        Check(CareRules.Feed(pet, 200, out fed) && fed == 1 && pet.Bits == 2 && pet.Needs.Energy > 0.69f, "food gives energy and one bit");
+        CareRules.PassAbsence(pet, t0.AddDays(30));
+        Check(Math.Abs(pet.Needs.Energy - CareRules.LowestAfterAbsence) < 0.001f, "after a long absence it is hungry, not empty");
+        Check(!CareRules.StartFight(pet) && CareRules.StartPlay(pet) && !CareRules.StartPlay(pet), "playing and fighting need energy");
+        Check(CareRules.FinishPlay(pet, 9, 200) == 2 && CareRules.FinishPlay(pet, 100, 200) == 5 && CareRules.FinishPlay(pet, -5, 200) == 0, "catching bits gives bits, up to 5");
+        int petBits = pet.Bits;
+        Check(CareRules.FinishFight(pet, false, "Wolf", 100, 200, t0) == 0 && pet.Bits == petBits, "losing a fight costs no bits");
+        Check(CareRules.FinishFight(pet, true, "Wolf", 100, 200, t0) == 8 && CareRules.FinishFight(pet, true, "Bear", 5, 200, t0) == 3
+              && pet.Memories.Count(m => m.Event == "first_win") == 1, "winning gives bits and the first win is remembered");
+        pet.Bits = 199;
+        Check(CareRules.FinishFight(pet, true, "Wolf", 100, 200, t0) == 1 && pet.Bits == 200, "fights respect the offline limit");
+
+        Console.WriteLine("Fight");
+        Check(Fight.Beats(Move.Strike, Move.Smash) && Fight.Beats(Move.Smash, Move.Guard) && Fight.Beats(Move.Guard, Move.Strike)
+              && !Fight.Beats(Move.Strike, Move.Guard) && !Fight.Beats(Move.Strike, Move.Strike), "each move beats one other");
+        foreach (int size in new[] { 1, 50, 200, 500 })
+        {
+            int smart = 0, random = 0, mostTurns = 0;
+            var rng = new Random(size);
+            for (int i = 0; i < 1000; i++)
+            {
+                foreach (bool readsHint in new[] { true, false })
+                {
+                    var fight = new Fight(size, 0.5f, Fight.OpponentBits(size, rng), rng);
+                    int turns = 0;
+                    while (!fight.IsOver && turns < 200)
+                    {
+                        var answer = fight.Hint == Move.Strike ? Move.Guard : fight.Hint == Move.Guard ? Move.Smash : Move.Strike;
+                        fight.Play(readsHint ? answer : (Move)rng.Next(3));
+                        turns++;
+                    }
+                    mostTurns = Math.Max(mostTurns, turns);
+                    if (fight.Won) { if (readsHint) smart++; else random++; }
+                }
+            }
+            Check(smart > 800 && random > 350 && random < 750 && mostTurns < 60,
+                  size + " bits: reading the opponent wins " + smart / 10 + "%, random moves " + random / 10 + "%, longest " + mostTurns + " turns");
+        }
+
+        Console.WriteLine("Files");
         var dir = TempDir();
         var store = new SoulStore(dir);
         Check(store.Load(t0).Source == SoulStore.LoadSource.None, "first launch: no soul");

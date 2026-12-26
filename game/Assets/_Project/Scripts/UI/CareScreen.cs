@@ -1,0 +1,98 @@
+using Bit.Creature;
+using Bit.Soul;
+using Bit.World;
+using UnityEngine;
+
+namespace Bit.UI
+{
+    // Home: shows the character's bits, energy and mood, with buttons to feed it, play and fight.
+    // It lies down when it is tired and jumps when it eats.
+    public class CareScreen : MonoBehaviour
+    {
+        static readonly Color EnergyColor = new Color(0.3f, 0.85f, 0.45f);
+        static readonly Color MoodColor = new Color(1f, 0.45f, 0.7f);
+
+        static CareScreen instance;
+
+        Character character;
+        string message;
+        float messageUntil, jumpUntil;
+
+        static float ButtonsTop => GameUi.Bottom - GameUi.Unit * 1.5f;
+        static Rect FeedButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 0, 3);
+        static Rect PlayButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 1, 3);
+        static Rect FightButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 2, 3);
+
+        // True if a press here (screen pixels, y up) belongs to the buttons, not to the camera or the orb.
+        public static bool Covers(Vector2 p) => GameScreen.Current == Screens.Home && Screen.height - p.y >= ButtonsTop;
+
+        void Awake() => instance = this;
+
+        // The orb feeds the character too. Returns false if it did not eat.
+        public static bool FeedFromOrb() => instance != null && GameScreen.Is(Screens.Home) && instance.Feed();
+
+        bool Feed()
+        {
+            var keeper = SoulKeeper.Instance;
+            if (keeper == null || keeper.Soul == null) return false;
+            if (!keeper.Feed(out int bits)) { Say("It is full"); return false; }
+            if (character != null) character.Action = CharacterAction.Jump;
+            jumpUntil = Time.time + 1.6f;
+            Say(bits > 0 ? "Yum!  +1 bit" : "Yum!  It already has the most bits it can get offline");
+            return true;
+        }
+
+        void Say(string text)
+        {
+            message = text;
+            messageUntil = Time.time + 2.5f;
+        }
+
+        void Update()
+        {
+            if (character == null) character = VoidSetup.Main;
+            var keeper = SoulKeeper.Instance;
+            if (!GameScreen.Is(Screens.Home) || keeper == null || keeper.Soul == null || character == null) return;
+            if (BitTestBar.Active) return; // the test bar chooses the action
+
+            if (Time.time >= jumpUntil)
+                character.Action = CareRules.IsTired(keeper.Soul) ? CharacterAction.Sleep : CharacterAction.Idle;
+
+            if (!GameUi.PointerDown(out Vector2 p)) return;
+            if (FeedButton.Contains(p)) Feed();
+            else if (PlayButton.Contains(p))
+            {
+                if (keeper.StartPlay()) GameScreen.Go(Screens.Play);
+                else Say("Too tired to play. Feed it first");
+            }
+            else if (FightButton.Contains(p))
+            {
+                if (keeper.StartFight()) GameScreen.Go(Screens.Fight);
+                else Say("Too tired to fight. Feed it first");
+            }
+        }
+
+        void OnGUI()
+        {
+            var keeper = SoulKeeper.Instance;
+            if (!GameUi.Drawing || GameScreen.Current != Screens.Home || FormPicker.IsOpen) return;
+            if (keeper == null || keeper.Soul == null || character == null) return;
+
+            var soul = keeper.Soul;
+            Color color = GameUi.ColorOf(character.Form);
+            float u = GameUi.Unit, y = GameUi.Top;
+            GameUi.Text(new Rect(GameUi.Left, y, GameUi.Width * 0.75f, u * 0.7f),
+                character.Form.Name + "   " + soul.Bits + " / " + Mathf.Max(soul.Bits, keeper.OfflineBitLimit) + " bits", color, 0.5f, TextAnchor.MiddleLeft);
+            y += u * 0.75f;
+            GameUi.Bar(GameUi.Cell(y, u * 0.45f, 0, 2), "Energy", soul.Needs.Energy, EnergyColor);
+            GameUi.Bar(GameUi.Cell(y, u * 0.45f, 1, 2), "Mood", soul.Needs.Mood, MoodColor);
+            if (BitTestBar.Active) return;
+
+            string text = Time.time < messageUntil ? message : CareRules.IsTired(soul) ? "It is hungry and tired" : null;
+            if (text != null) GameUi.Text(new Rect(GameUi.Left, ButtonsTop - u * 0.9f, GameUi.Width, u * 0.8f), text, Color.white, 0.42f);
+            GameUi.Button(FeedButton, "Feed", "+ energy, + 1 bit", color, !CareRules.IsFull(soul));
+            GameUi.Button(PlayButton, "Play", "catch falling bits", color, CareRules.CanPlay(soul));
+            GameUi.Button(FightButton, "Fight", "win more bits", color, CareRules.CanFight(soul));
+        }
+    }
+}

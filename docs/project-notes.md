@@ -1,6 +1,6 @@
 # Bit — Project notes
 
-Last updated: 2026-12-22
+Last updated: 2026-12-26
 
 ## What Bit is
 A Tamagotchi-style AI that learns only from what the player teaches it. It lives in a 3D world made of 0s and 1s, is born in an empty void, and the world builds itself as Bit learns. Its **soul** (knowledge, personality, memories) is a local JSON file that is independent of any game, so it can later move into:
@@ -24,6 +24,7 @@ A Tamagotchi-style AI that learns only from what the player teaches it. It lives
 | No AI model (LLM) in v1; learning = weighted word associations + trait/behavior weights | Local, simple, explainable, easy to save. An LLM can be added later that *reads* the soul |
 | Bit never dies; absence becomes a memory | The soul must survive to travel to future games |
 | Bit's body is a flat image of 0/1 pixels that grows as it gets bits: `bits` in the soul = pixels shown, from the middle outward, 42 for the full robot picture. For now a tap on the orb gives one bit; teaching can give bits from Step 5. Words still decide the stage | Julio wants a flat Tamagotchi that grows by getting bits; 3D can come later |
+| The main idea is the character's development through its number of bits. Offline first, with a bit limit; past it, players enter a bigger online world on the web, meet and fight to win more bits; later the characters evolve into 3D, maybe as another game | Julio's vision (2026-12-26); the limit gives players a reason to go online. Details and open points in `design.md` |
 | Growth is based on knowledge, not time (Bit → Nibble → Byte → Kilobyte at 5/20/50 words) | Rewards teaching |
 | Visual style: everything drawn with 0s and 1s | Strong identity, Bit is literally made of data, simple for a solo dev |
 | 3D world with depth, camera orbit, drag to rotate, 3D transitions | Gives depth to the binary world |
@@ -50,6 +51,7 @@ A Tamagotchi-style AI that learns only from what the player teaches it. It lives
 - [x] **Step 3: glyph renderer** — `Scripts/World/GlyphRenderer.cs`, `GlyphAtlas.cs`, `DataField.cs`, `Art/Shaders/Glyph.shader`. Tested by Julio in Unity: DataField object in Void shows the flickering 0/1 field.
 - [ ] **Step 3b: multi-platform builds** — code written (mesh-based `GlyphRenderer`, `Plugins/WebGL/BitWebSave.jslib`, web sync in `SoulKeeper`, `File.Replace` fallback in `SoulStore`); waiting for Julio's test builds on PC, Web and Android. Julio installs the Hub modules: Web Build Support (installed), Android Build Support with OpenJDK and Android SDK & NDK Tools. Windows Build Support (Mono) is installed.
 - [ ] **Step 4: Bit + the orb in the void, orbit camera** — code written: `Creature/BitBody.cs`, `World/Orb.cs`, `World/OrbitCamera.cs`, `World/VoidSetup.cs` (creates them on Play, no scene setup). Bit is in the center of the void with the orb beside it; the robot head is out of the scene. Tap the orb = one more bit. Waiting for Julio's test in Unity.
+- [ ] **Dog test view** — `Creature/Animal.cs`, `Creature/AnimalPictures.cs` (13 drawings, 9 to 207 bits; walk, jump, bark, sleep), `World/BitTestBar.cs`. `OnlyDog = true` in `VoidSetup.cs` shows only the dog; `false` = Bit and the orb. It does not use the soul's bits yet. Rendered correctly in Unity on 2026-12-26. Known problem in the Bit and orb view: the orb overlaps the full Bit as the camera turns.
 - [ ] Step 5: teaching UI (click + type), praise/correct
 - [ ] Step 6: action loop
 - [ ] Step 7: Bit → Nibble morph + floor assembling
@@ -69,6 +71,8 @@ dotnet run                                 → expect "24 passed, 0 failed"
 5. Recovery: play twice, close Unity, break `soul.json`, play → warning, `soul.corrupt-*.json` kept, Bit loaded from backup.
 
 ## Pending / open questions
+- Is the dog the main character, or one of several to choose from? What is the offline bit limit? How are bits earned offline (teaching, orb, mini-games)?
+- Online: `soul.json` can be edited by hand, so the server must keep its own count of the bits won online and not trust the file
 - Add labels `claude-ready` and `needs-julio` to the Bit repo, create issues for Steps 2–7 on project board #10, add Bit to `PROYECTOS.md`
 - Later: name for the orb? What Bit says at the Bit stage (beeps/binary)?
 

@@ -1,4 +1,4 @@
-# Bit — Stage 1 Design Doc (v0.3)
+# Bit — Stage 1 Design Doc (v0.4)
 
 Copy of the design doc in the Claude MAIN project (`claude/bit-stage1-design.md`).
 
@@ -8,6 +8,14 @@ A Tamagotchi-style game where a small AI ("Bit") learns only from what the playe
 1. **Stage 1 — Bit (this doc):** Tamagotchi in a binary world. The player teaches it.
 2. **Stage 2 — RoboWar game:** the same soul file loads into a robot in the Unity arena; its traits shape how it fights.
 3. **Stage 3 — Real robot:** a Python program on the Raspberry Pi loads the same soul file.
+
+### Main idea: the character develops through its bits (Julio, 2026-12-26)
+The number of bits is the heart of the game: more bits = a bigger, more detailed character.
+1. **Offline game (now):** the player raises the character alone. It can grow only up to a **bit limit**.
+2. **Online world (web, later):** to pass the limit, the player enters a bigger world on the web, where characters meet and can fight each other to win more bits.
+3. **3D evolution (later, maybe a separate game):** with enough bits, the character evolves into 3D.
+
+Still open: the offline limit, how bits are earned offline, whether the loser of a fight loses bits, and whether the online world and the 3D game are new stages or part of RoboWar (Stage 2).
 
 **Core rule:** the soul file is independent of any game. Each game is just a "body".
 
@@ -73,7 +81,7 @@ Every few seconds it picks an action, weighted by needs and traits. Praise/corre
 See [`soul-format.md`](soul-format.md).
 
 ## Out of scope for v1
-Voice, LLM, multiple rooms, mobile, online features.
+Voice, LLM, multiple rooms, online features (the online world comes after the offline game).
 
 ## Tech
 - Unity (URP), C#. 3D scene with a perspective camera.

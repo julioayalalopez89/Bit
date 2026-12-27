@@ -45,11 +45,15 @@ Shader "Bit/Glyph"
                 float _FlipRate;
             CBUFFER_END
 
+            // The player's character, set by Character.cs for all glyphs, so the rain can react to it.
+            float4 _BitCenter;  // position in the world, seconds since its last wave
+            float4 _BitTint;    // its color, 1 = there is a character
+
             struct Attributes
             {
                 float4 positionOS : POSITION;  // glyph center (same for all 4 corners)
                 float4 data0 : TEXCOORD0;      // corner.x, corner.y, size, glyph (0/1)
-                float4 data1 : TEXCOORD1;      // brightness, phase, flicker, fall (0 = normal, 1..2 = place in a rain column)
+                float4 data1 : TEXCOORD1;      // brightness, phase, flicker, fall (0 = normal, 1..2 = place in a rain column, 3..4 = rain passing through a body)
             };
 
             struct Varyings
@@ -102,10 +106,27 @@ Shader "Bit/Glyph"
 
                 // Rain: a light falls down the column (flicker = speed) and leaves a trail that fades above it.
                 float behind = frac(v.data1.w + t * flicker);
-                float rain = step(0.5, v.data1.w);
+                float rain = step(0.5, v.data1.w) * step(v.data1.w, 2.5);
                 float head = exp(-behind * 60.0);
                 tint = lerp(tint, tint + head * float3(0.55, 0.55, 0.55), rain);
                 brightness *= lerp(1.0, 0.05 + exp(-behind * 5.0), rain);
+
+                // The rain around the character takes its color, and is darker right behind it so it stays easy to see.
+                // When it jumps or calls, a wave of its light runs through the rain.
+                float3 eye = GetCameraPositionWS();
+                float away = acos(clamp(dot(normalize(center - eye), normalize(_BitCenter.xyz - eye)), -1.0, 1.0));
+                float near = exp(-away * away * 7.0) * _BitTint.w * rain;
+                float age = _BitCenter.w;
+                float ring = (away - age * 0.75) * 9.0;
+                float wave1 = exp(-ring * ring) * saturate(1.0 - age / 1.4) * _BitTint.w * rain;
+                tint = lerp(tint, _BitTint.rgb, saturate(near * 0.6 + wave1));
+                brightness *= 1.0 - 0.45 * exp(-away * away * 30.0) * _BitTint.w * rain;
+                brightness += wave1 * 0.7;
+
+                // The same rain falls through a body: a green light goes down each of its columns.
+                float through = step(2.5, v.data1.w) * exp(-(v.data1.w - 3.0) * 9.0);
+                tint = lerp(tint, float3(0.45, 1.0, 0.6), through * 0.75);
+                brightness += through * 0.7 * step(0.01, brightness); // a dark bit, like an eye, stays dark
 
                 Varyings o;
                 o.positionCS = TransformWorldToHClip(world);

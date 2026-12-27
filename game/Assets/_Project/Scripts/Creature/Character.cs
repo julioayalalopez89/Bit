@@ -309,8 +309,47 @@ namespace Bit.Creature
                 if (asleep) now[i].brightness *= 0.6f;
             }
             current = now;
+            RainThrough(now);
+            if (!wild) TouchTheRain(time);
             if (action == CharacterAction.Call) now = WithSound(now, time);
             glyphs.SetGlyphs(flying.Count > 0 ? WithFlyingBits(now) : now);
+        }
+
+        // The rain of the background also falls through the body, each column of bits at its own moment and speed.
+        void RainThrough(GlyphInstance[] body)
+        {
+            float high = Mathf.Max(DrawnSize.y, step) * 2.2f; // more than the body, so there is a pause between drops
+            for (int i = 0; i < body.Length; i++)
+            {
+                int column = Mathf.RoundToInt(body[i].position.x / step);
+                float own = Mathf.Repeat(column * 0.618034f, 1f);
+                float seconds = 2.2f + 1.8f * Mathf.Repeat(column * 0.754878f, 1f);
+                body[i].fall = 3f + Mathf.Repeat(body[i].position.y / high + own + Time.time / seconds, 1f);
+            }
+        }
+
+        static readonly int CenterId = Shader.PropertyToID("_BitCenter"), TintId = Shader.PropertyToID("_BitTint");
+        float waveStart = -100f;
+        int waves;
+
+        // Tells the rain where the character is and its color. It sends a wave when it lands from a jump and on each call.
+        void TouchTheRain(float time)
+        {
+            float cycle = action == CharacterAction.Jump ? Mathf.Max(0.1f, jumpSeconds) : action == CharacterAction.Call ? Mathf.Max(0.8f, barkSeconds) : 0f;
+            float moment = action == CharacterAction.Jump ? 0.75f : 0.1f;
+            int now = cycle > 0f ? Mathf.FloorToInt(time / cycle + 1f - moment) : 0;
+            if (now > waves) waveStart = Time.time;
+            waves = now;
+
+            Vector3 center = transform.position;
+            Shader.SetGlobalVector(CenterId, new Vector4(center.x, center.y, center.z, Time.time - waveStart));
+            Color c = form.Color.linear;
+            Shader.SetGlobalVector(TintId, new Vector4(c.r, c.g, c.b, 1f));
+        }
+
+        void OnDestroy()
+        {
+            if (!wild) Shader.SetGlobalVector(TintId, Vector4.zero);
         }
 
         // Where a pixel is at this moment of the action, looking right and standing in the middle.

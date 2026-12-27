@@ -13,7 +13,8 @@ namespace Bit.World
         public float brightness;
         public float phase;        // 0..1
         public float flicker;      // 0..1
-        public float fall;         // 0 = normal. 1..2 = part of a rain column: its place in it, and flicker is the speed (rounds per second)
+        public float fall;         // 0 = normal. 1..2 = part of a rain column: its place in it, and flicker is the speed (rounds per second).
+                                   // 3..4 = the rain passes through it now: 3 = the light is here, then it fades
     }
 
     // Draws many 0/1 glyphs in one draw call (no GameObject per glyph).

@@ -21,6 +21,15 @@ namespace Bit.World
         [Tooltip("Low, so the character stands out.")]
         [SerializeField] float wallLight = 0.2f;
 
+        [Header("Big digits far behind the wall")]
+        [Tooltip("0 = none.")]
+        [SerializeField] int farDigits = 220;
+        [Tooltip("Dimmer than the wall.")]
+        [SerializeField] float farLight = 0.07f;
+        [SerializeField] Vector2 farSize = new Vector2(1.3f, 4.2f);
+        [Tooltip("From the middle of the world. The wall is at 11.")]
+        [SerializeField] Vector2 farDistance = new Vector2(15f, 27f);
+
         [Header("Flashlight")]
         [Tooltip("The player sees the world like with a flashlight. 1 = from the middle to the nearest side of the screen. x = the light starts to fade here, y = dark from here.")]
         [SerializeField] Vector2 beam = new Vector2(0.25f, 1.45f);
@@ -43,6 +52,14 @@ namespace Bit.World
                 parts[i].transform.SetParent(transform, false);
                 parts[i].OnSphere = true;
                 parts[i].SetLook(wallColor, hueVariation: 0f, fadeNear: 14f, fadeFar: 24f, drift: 0f, flipRate: FlipRate);
+            }
+
+            if (farDigits > 0)
+            {
+                var far = new GameObject("Far digits", typeof(GlyphRenderer)).GetComponent<GlyphRenderer>();
+                far.transform.SetParent(transform, false);
+                far.SetLook(wallColor, hueVariation: 0.03f, fadeNear: 14f, fadeFar: 42f, drift: 0.5f, flipRate: 0.12f);
+                far.SetGlyphs(BuildFar());
             }
 
             var cam = Camera.main;
@@ -106,6 +123,40 @@ namespace Bit.World
                         fall = 1f + PlaceAt(c, r, step),
                     });
                 }
+            }
+            return all.ToArray();
+        }
+
+        // Random places all around, some near and some far, never one over another. They move less than the wall when the
+        // camera swings (DepthParallax), so the world looks deep.
+        GlyphInstance[] BuildFar()
+        {
+            var all = new System.Collections.Generic.List<GlyphInstance>(farDigits);
+            for (int i = 0; i < farDigits * 12 && all.Count < farDigits; i++)
+            {
+                float turn = Chance(i, 201) * 2f * Mathf.PI, high = Mathf.Lerp(-0.9f, 0.9f, Chance(i, 202));
+                float flat = Mathf.Sqrt(1f - high * high);
+                float distance = Mathf.Lerp(farDistance.x, farDistance.y, Chance(i, 203));
+                float size = Mathf.Lerp(farSize.x, farSize.y, Chance(i, 204) * Chance(i, 205)); // more small ones than big ones
+                Vector3 place = new Vector3(Mathf.Sin(turn) * flat, high, Mathf.Cos(turn) * flat) * distance;
+
+                bool free = true;
+                foreach (var other in all)
+                {
+                    Vector3 there = other.position - WallSphere.Middle;
+                    float room = (size / distance + other.size / there.magnitude) * 0.6f * Mathf.Rad2Deg;
+                    if (Vector3.Angle(place, there) < room) { free = false; break; }
+                }
+                if (!free) continue;
+                all.Add(new GlyphInstance
+                {
+                    position = WallSphere.Middle + place,
+                    size = size,
+                    glyph = Chance(i, 206) < 0.5f ? 0 : 1,
+                    brightness = farLight * Mathf.Lerp(0.6f, 1f, Chance(i, 207)),
+                    phase = Chance(i, 208),
+                    flicker = Chance(i, 209) * 0.3f,
+                });
             }
             return all.ToArray();
         }

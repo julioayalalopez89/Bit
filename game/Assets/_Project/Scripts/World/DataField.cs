@@ -19,12 +19,20 @@ namespace Bit.World
         [Header("Wall")]
         [SerializeField] Color wallColor = new Color(0.08f, 0.8f, 0.28f);
         [Tooltip("Low, so the character stands out.")]
-        [SerializeField] float wallBrightness = 0.32f;
+        [SerializeField] float wallLight = 0.2f;
+
+        [Header("Flashlight")]
+        [Tooltip("The player sees the world like with a flashlight. 1 = from the middle to the nearest side of the screen. x = the light starts to fade here, y = dark from here.")]
+        [SerializeField] Vector2 beam = new Vector2(0.25f, 1.45f);
+        [Tooltip("The part of its light that a character, the orb or a falling bit keeps in the dark, so the player can still find it.")]
+        [SerializeField, Range(0f, 1f)] float leastLight = 0.35f;
 
         [Header("Camera")]
         [Tooltip("Set the main camera to a solid background color (palette background).")]
         [SerializeField] bool setupCamera = true;
-        [SerializeField] Color background = new Color32(0x07, 0x11, 0x0B, 0xFF);
+        [SerializeField] Color darkness = new Color32(0x02, 0x05, 0x03, 0xFF);
+
+        static readonly int BeamId = Shader.PropertyToID("_BitBeam");
 
         readonly GlyphRenderer[] parts = new GlyphRenderer[Parts];
         readonly float[] builtStep = new float[Parts];
@@ -43,12 +51,13 @@ namespace Bit.World
             if (setupCamera && cam != null)
             {
                 cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = background;
+                cam.backgroundColor = darkness;
             }
         }
 
         void LateUpdate()
         {
+            Shader.SetGlobalVector(BeamId, new Vector4(beam.x, beam.y, leastLight, 0f));
             var main = VoidSetup.Main;
             var cam = Camera.main;
             if (main == null || main.Step <= 0f || cam == null) return;
@@ -71,6 +80,8 @@ namespace Bit.World
             }
         }
 
+        void OnDestroy() => Shader.SetGlobalVector(BeamId, Vector4.zero);
+
         GlyphInstance[] Build(int part, float step)
         {
             int around = WallSphere.Columns(step);
@@ -91,7 +102,7 @@ namespace Bit.World
                         position = new Vector3(c * step, r * step, 0f),
                         size = size,
                         glyph = DigitAt(c, r),
-                        brightness = wallBrightness * (0.55f + 0.45f * Chance(c, 77)),
+                        brightness = wallLight * (0.55f + 0.45f * Chance(c, 77)),
                         phase = PhaseAt(c, r),
                         flicker = SpeedAt(c),
                         fall = 1f + PlaceAt(c, r, step),

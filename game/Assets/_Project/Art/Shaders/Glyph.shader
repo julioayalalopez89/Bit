@@ -51,6 +51,10 @@ Shader "Bit/Glyph"
             float4 _BitCenter;  // position in the world, seconds since its last wave
             float4 _BitTint;    // its color, 1 = there is a character
 
+            // The player sees like with a flashlight, set by DataField.cs: where the light starts to fade, where it is dark
+            // (1 = the nearest side of the screen), and the light that everything except the wall keeps there. 0 = no flashlight.
+            float4 _BitBeam;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;  // glyph center (same for all 4 corners)
@@ -136,6 +140,15 @@ Shader "Bit/Glyph"
                 float through = step(2.5, v.data1.w) * exp(-(v.data1.w - 3.0) * 9.0);
                 tint = lerp(tint, float3(0.45, 1.0, 0.6), through * 0.75);
                 brightness += through * 0.7 * step(0.01, brightness); // a dark bit, like an eye, stays dark
+
+                // The light of the flashlight is round, whatever the shape of the screen.
+                if (_BitBeam.y > 0.0)
+                {
+                    float4 onScreen = TransformWorldToHClip(center);
+                    float2 fromMiddle = onScreen.xy / max(0.01, onScreen.w) * _ScreenParams.xy / min(_ScreenParams.x, _ScreenParams.y);
+                    float light = 1.0 - smoothstep(_BitBeam.x, _BitBeam.y, length(fromMiddle));
+                    brightness *= lerp(max(light, _BitBeam.z), light, rain);
+                }
 
                 Varyings o;
                 o.positionCS = TransformWorldToHClip(world);

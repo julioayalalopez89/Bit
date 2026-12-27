@@ -5,8 +5,9 @@ using UnityEngine;
 
 namespace Bit.UI
 {
-    // Home: shows the character's bits, energy and mood, with buttons to feed it, play, fight and edit its drawing.
-    // It lies down when it is tired and jumps when it eats.
+    // Home: shows the character and its bits, with buttons to feed it, play, fight and edit its drawing.
+    // Its energy and mood are never shown: the player has to read them in what it does (see CareFeelings).
+    // Only the test bar shows the numbers.
     public class CareScreen : MonoBehaviour
     {
         static readonly Color EnergyColor = new Color(0.3f, 0.85f, 0.45f);
@@ -17,7 +18,8 @@ namespace Bit.UI
 
         Character character;
         string message;
-        float messageUntil, jumpUntil;
+        float messageUntil, actUntil, refusesUntil;
+        readonly System.Random rng = new System.Random();
 
         // The last change in bits, shown big when it happens or when the player comes back home.
         const float ChangeSeconds = 2.2f;
@@ -42,11 +44,46 @@ namespace Bit.UI
         {
             var keeper = SoulKeeper.Instance;
             if (keeper == null || keeper.Soul == null) return false;
-            if (!keeper.Feed(out int bits)) { Say("It is full"); return false; }
-            if (character != null) character.Action = CharacterAction.Jump;
-            jumpUntil = Time.time + 1.6f;
+            if (!keeper.Feed(out int bits)) { Refuse("It doesn't want to eat"); return false; }
+            Do(Act.Jump, 1.6f);
             Say(bits > 0 ? "Yum!  +1 bit" : "Yum!  It already has the most bits it can get offline");
             return true;
+        }
+
+        // It turns its back for a moment. It never says why.
+        void Refuse(string text)
+        {
+            Do(Act.TurnAway, 2.5f);
+            Say(text);
+        }
+
+        // Asking again at once does not change its mind.
+        bool Agrees(bool hasEnergy)
+        {
+            if (Time.time < refusesUntil) return false;
+            if (hasEnergy && CareFeelings.Wants(SoulKeeper.Instance.Soul, rng)) return true;
+            refusesUntil = Time.time + 15f;
+            return false;
+        }
+
+        void Do(Act act, float seconds)
+        {
+            actUntil = Time.time + seconds;
+            if (character == null) return;
+            character.LooksLeft = act == Act.TurnAway;
+            character.Action = ActionOf(act);
+        }
+
+        static CharacterAction ActionOf(Act act)
+        {
+            switch (act)
+            {
+                case Act.Walk: return CharacterAction.Walk;
+                case Act.Jump: return CharacterAction.Jump;
+                case Act.Call: return CharacterAction.Call;
+                case Act.LieDown: return CharacterAction.Sleep;
+                default: return CharacterAction.Idle;
+            }
         }
 
         void Say(string text)
@@ -63,22 +100,31 @@ namespace Bit.UI
             SeeChange(keeper.Soul.Bits);
             if (BitTestBar.Active) return; // the test bar chooses the action
 
-            if (Time.time >= jumpUntil)
-                character.Action = CareRules.IsTired(keeper.Soul) ? CharacterAction.Sleep : CharacterAction.Idle;
+            if (Time.time >= actUntil)
+            {
+                Act next = CareFeelings.NextAct(keeper.Soul, rng);
+                Do(next, CareFeelings.Seconds(next, rng));
+            }
 
             if (!GameUi.PointerDown(out Vector2 p)) return;
             if (FeedButton.Contains(p)) Feed();
-            else if (EditButton.Contains(p)) GameScreen.Go(Screens.Edit);
+            else if (EditButton.Contains(p)) Leave(Screens.Edit);
             else if (PlayButton.Contains(p))
             {
-                if (keeper.StartPlay()) GameScreen.Go(Screens.Play);
-                else Say("Too tired to play. Feed it first");
+                if (Agrees(CareRules.CanPlay(keeper.Soul)) && keeper.StartPlay()) Leave(Screens.Play);
+                else Refuse("It doesn't want to play now");
             }
             else if (FightButton.Contains(p))
             {
-                if (keeper.StartFight()) GameScreen.Go(Screens.Fight);
-                else Say("Too tired to fight. Feed it first");
+                if (Agrees(CareRules.CanFight(keeper.Soul)) && keeper.StartFight()) Leave(Screens.Fight);
+                else Refuse("It doesn't want to fight now");
             }
+        }
+
+        void Leave(Screens to)
+        {
+            Do(Act.Rest, 0f); // so it chooses something new when it comes back
+            GameScreen.Go(to);
         }
 
         void SeeChange(int bits)
@@ -122,15 +168,17 @@ namespace Bit.UI
             GameUi.Text(new Rect(GameUi.Left, y, GameUi.Width * 0.75f, u * 0.7f),
                 character.Form.Name + "   " + shown + " / " + Mathf.Max(soul.Bits, keeper.OfflineBitLimit) + " bits", counter, 0.5f, TextAnchor.MiddleLeft);
             y += u * 0.75f;
-            GameUi.Bar(GameUi.Cell(y, u * 0.45f, 0, 2), "Energy", soul.Needs.Energy, EnergyColor);
-            GameUi.Bar(GameUi.Cell(y, u * 0.45f, 1, 2), "Mood", soul.Needs.Mood, MoodColor);
-            if (BitTestBar.Active) return;
+            if (BitTestBar.Active)
+            {
+                GameUi.Bar(GameUi.Cell(y, u * 0.45f, 0, 2), "Energy", soul.Needs.Energy, EnergyColor);
+                GameUi.Bar(GameUi.Cell(y, u * 0.45f, 1, 2), "Mood", soul.Needs.Mood, MoodColor);
+                return;
+            }
 
-            string text = Time.time < messageUntil ? message : CareRules.IsTired(soul) ? "It is hungry and tired" : null;
-            if (text != null) GameUi.Text(new Rect(GameUi.Left, ButtonsTop - u * 0.9f, GameUi.Width, u * 0.8f), text, Color.white, 0.42f);
-            GameUi.Button(FeedButton, "Feed", "+ energy, + 1 bit", color, !CareRules.IsFull(soul));
-            GameUi.Button(PlayButton, "Play", "catch falling bits", color, CareRules.CanPlay(soul));
-            GameUi.Button(FightButton, "Fight", "win more bits", color, CareRules.CanFight(soul));
+            if (Time.time < messageUntil) GameUi.Text(new Rect(GameUi.Left, ButtonsTop - u * 0.9f, GameUi.Width, u * 0.8f), message, Color.white, 0.42f);
+            GameUi.Button(FeedButton, "Feed", "offer it food", color);
+            GameUi.Button(PlayButton, "Play", "catch falling bits", color);
+            GameUi.Button(FightButton, "Fight", "win more bits", color);
             GameUi.Button(EditButton, "Edit", "change its look", color);
         }
     }

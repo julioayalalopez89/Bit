@@ -4,11 +4,14 @@ namespace Bit.Soul
 {
     // Taking care of the character: feeding, playing and fighting, and how they change its needs and bits.
     // The loop: food gives energy, playing and fighting spend it and give bits. It never dies.
+    // The game passes chance (rng and paces) so nobody can predict it; without them the rules are exact.
+    // How it shows what it feels: CareFeelings.
     // Pure logic, no UnityEngine.
     public static class CareRules
     {
         public const float FoodEnergy = 0.2f;
         public const float FullEnergy = 0.95f;    // from here it does not want food
+        public const float AppetiteEnergy = 0.65f; // from here it may refuse food
         public const float PlayEnergy = 0.15f;
         public const float FightEnergy = 0.25f;
         public const float TiredEnergy = 0.15f;   // below this it lies down
@@ -18,19 +21,19 @@ namespace Bit.Soul
         public const int MostPlayBits = 5;
 
         // While the game is open.
-        public static void PassTime(SoulData soul, double seconds)
+        public static void PassTime(SoulData soul, double seconds, float energyPace = 1f, float moodPace = 1f)
         {
             float hours = (float)(Math.Max(0, seconds) / 3600);
-            soul.Needs.Energy = Clamp01(soul.Needs.Energy - hours / HoursToEmpty);
-            soul.Needs.Mood = Clamp01(soul.Needs.Mood - hours / (HoursToEmpty * 2f));
+            soul.Needs.Energy = Clamp01(soul.Needs.Energy - energyPace * hours / HoursToEmpty);
+            soul.Needs.Mood = Clamp01(soul.Needs.Mood - moodPace * hours / (HoursToEmpty * 2f));
         }
 
         // Call when the game opens, before SoulRules.OnPlayerReturn (which handles the mood).
-        public static void PassAbsence(SoulData soul, DateTime nowUtc)
+        public static void PassAbsence(SoulData soul, DateTime nowUtc, float pace = 1f)
         {
             double hours = Math.Max(0, (nowUtc - soul.LastSeen).TotalHours);
             if (soul.Needs.Energy <= LowestAfterAbsence) return;
-            soul.Needs.Energy = Math.Max(LowestAfterAbsence, soul.Needs.Energy - (float)Math.Min(1, hours / HoursToEmpty));
+            soul.Needs.Energy = Math.Max(LowestAfterAbsence, soul.Needs.Energy - (float)Math.Min(1, pace * hours / HoursToEmpty));
         }
 
         public static bool IsFull(SoulData soul) => soul.Needs.Energy >= FullEnergy;
@@ -38,12 +41,21 @@ namespace Bit.Soul
         public static bool CanPlay(SoulData soul) => soul.Needs.Energy >= PlayEnergy;
         public static bool CanFight(SoulData soul) => soul.Needs.Energy >= FightEnergy;
 
-        // Returns false if it is full. Each meal gives one bit.
-        public static bool Feed(SoulData soul, int bitLimit, out int bits)
+        // Returns false if it does not want food. Each meal gives one bit.
+        // With rng, a meal fills it more or less, it may refuse from AppetiteEnergy on, and insisting annoys it a little.
+        public static bool Feed(SoulData soul, int bitLimit, out int bits, Random rng = null)
         {
             bits = 0;
-            if (IsFull(soul)) return false;
-            soul.Needs.Energy = Clamp01(soul.Needs.Energy + FoodEnergy);
+            float food = FoodEnergy;
+            bool refuses = IsFull(soul);
+            if (rng != null)
+            {
+                food *= 0.6f + 0.8f * (float)rng.NextDouble();
+                refuses |= rng.NextDouble() < (soul.Needs.Energy - AppetiteEnergy) / (FullEnergy - AppetiteEnergy);
+                if (refuses) soul.Needs.Mood = Clamp01(soul.Needs.Mood - 0.03f);
+            }
+            if (refuses) return false;
+            soul.Needs.Energy = Clamp01(soul.Needs.Energy + food);
             soul.Needs.Mood = Clamp01(soul.Needs.Mood + 0.03f);
             bits = SoulRules.AddBits(soul, 1, bitLimit);
             return true;

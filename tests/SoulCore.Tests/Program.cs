@@ -82,6 +82,60 @@ static class Program
         pet.Bits = 199;
         Check(CareRules.FinishFight(pet, true, "Wolf", 100, 200, t0) == 1 && pet.Bits == 200, "fights respect the offline limit");
 
+        Console.WriteLine("Feelings");
+        int[] Acts(float energy, float mood)
+        {
+            var one = SoulRules.CreateNew("Bit", t0);
+            one.Needs.Energy = energy;
+            one.Needs.Mood = mood;
+            var chance = new Random(5);
+            var counts = new int[6];
+            for (int i = 0; i < 6000; i++) counts[(int)CareFeelings.NextAct(one, chance)]++;
+            return counts;
+        }
+        int[] fine = Acts(0.8f, 0.6f), hungry = Acts(0.2f, 0.6f), sad = Acts(0.8f, 0.1f), happy = Acts(0.8f, 1f), tired = Acts(0.05f, 0.6f);
+        Check(hungry[(int)Act.Call] > fine[(int)Act.Call] * 3, "a hungry character calls much more");
+        Check(sad[(int)Act.TurnAway] > fine[(int)Act.TurnAway] * 5 && happy[(int)Act.Jump] > sad[(int)Act.Jump] * 5, "a sad one turns away, a happy one jumps");
+        Check(tired[(int)Act.LieDown] > 3000 && tired[(int)Act.Walk] == 0, "a tired one mostly lies down");
+        Check(fine.All(c => c > 0) && hungry.All(c => c > 0) && sad.All(c => c > 0) && happy.All(c => c > 0), "it can always do something unexpected");
+        double Share(int[] acts, Act act)
+        {
+            var chance = new Random(9);
+            double all = 0, its = 0;
+            for (int a = 0; a < acts.Length; a++)
+                for (int i = 0; i < acts[a]; i++) { float s = CareFeelings.Seconds((Act)a, chance); all += s; if (a == (int)act) its += s; }
+            return its / all;
+        }
+        Console.WriteLine($"       of the time: fine lies down {Share(fine, Act.LieDown):P0}, happy jumps {Share(happy, Act.Jump):P0} and lies down {Share(happy, Act.LieDown):P0}, hungry calls {Share(hungry, Act.Call):P0}, sad turns away {Share(sad, Act.TurnAway):P0}, tired lies down {Share(tired, Act.LieDown):P0}");
+        Check(Share(happy, Act.LieDown) < 0.1 && Share(fine, Act.LieDown) < 0.1 && Share(tired, Act.LieDown) > 0.6, "only a tired one lies down most of the time");
+        double shortest = 99, longest = 0;
+        for (int seed = 0; seed < 300; seed++)
+        {
+            var one = SoulRules.CreateNew("Bit", t0);
+            var chance = new Random(seed);
+            double hours = 0;
+            while (one.Needs.Energy > 0.3f)
+            {
+                CareFeelings.NextPace(chance, out float energyPace, out float moodPace, out float seconds);
+                for (int m = 0; m < seconds / 60 && one.Needs.Energy > 0.3f; m++) { CareRules.PassTime(one, 60, energyPace, moodPace); hours += 1 / 60.0; }
+            }
+            shortest = Math.Min(shortest, hours);
+            longest = Math.Max(longest, hours);
+        }
+        Console.WriteLine("       hungry after " + shortest.ToString("0.0") + " to " + longest.ToString("0.0") + " hours");
+        Check(shortest > 2.5 && longest < 12 && longest > shortest * 1.4, "hunger comes at a different time every day");
+        var picky = SoulRules.CreateNew("Bit", t0);
+        int ate = 0, ateHungry = 0;
+        var luck = new Random(3);
+        for (int i = 0; i < 1000; i++)
+        {
+            picky.Needs.Energy = 0.8f;
+            if (CareRules.Feed(picky, 200, out _, luck)) ate++;
+            picky.Needs.Energy = 0.3f;
+            if (CareRules.Feed(picky, 200, out _, luck)) ateHungry++;
+        }
+        Check(ate > 300 && ate < 700 && ateHungry == 1000, "it may refuse food when it is not hungry, never when it is");
+
         Console.WriteLine("Fight");
         Check(Fight.Beats(Move.Strike, Move.Smash) && Fight.Beats(Move.Smash, Move.Guard) && Fight.Beats(Move.Guard, Move.Strike)
               && !Fight.Beats(Move.Strike, Move.Guard) && !Fight.Beats(Move.Strike, Move.Strike), "each move beats one other");

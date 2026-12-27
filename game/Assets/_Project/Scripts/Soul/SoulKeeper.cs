@@ -25,6 +25,10 @@ namespace Bit.Soul
 
         float sinceSave, sinceNeeds;
 
+        // Chance in its needs, so the player cannot predict them. Not saved: every time the game opens it is different.
+        readonly System.Random rng = new System.Random();
+        float energyPace = 1f, moodPace = 1f, paceLeft;
+
 #if UNITY_WEBGL && !UNITY_EDITOR
         // From Plugins/WebGL/BitWebSave.jslib. On the web, persistentDataPath is in IndexedDB
         // and a save only survives a page reload after it is synced.
@@ -52,7 +56,7 @@ namespace Bit.Soul
             }
 
             Soul = result.Soul ?? SoulRules.CreateNew(defaultName, now);
-            CareRules.PassAbsence(Soul, now);
+            CareRules.PassAbsence(Soul, now, 0.6f + (float)rng.NextDouble());
             SoulRules.OnPlayerReturn(Soul, now);
             Save(forceBackup: result.Source == SoulStore.LoadSource.Backup);
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -67,7 +71,13 @@ namespace Bit.Soul
             if (Soul == null) return;
             // Once a second: smaller steps would be lost in the rounding.
             sinceNeeds += Mathf.Min(Time.unscaledDeltaTime, 1f);
-            if (sinceNeeds >= 1f) { CareRules.PassTime(Soul, sinceNeeds); sinceNeeds = 0f; }
+            if (sinceNeeds >= 1f)
+            {
+                paceLeft -= sinceNeeds;
+                if (paceLeft <= 0f) CareFeelings.NextPace(rng, out energyPace, out moodPace, out paceLeft);
+                CareRules.PassTime(Soul, sinceNeeds, energyPace, moodPace);
+                sinceNeeds = 0f;
+            }
 
             sinceSave += Time.unscaledDeltaTime;
             if (sinceSave >= autosaveSeconds) Save();
@@ -89,7 +99,7 @@ namespace Bit.Soul
         public bool Feed(out int bits)
         {
             bits = 0;
-            return Soul != null && Saved(CareRules.Feed(Soul, offlineBitLimit, out bits));
+            return Soul != null && Saved(CareRules.Feed(Soul, offlineBitLimit, out bits, rng));
         }
 
         public bool StartPlay() => Soul != null && Saved(CareRules.StartPlay(Soul));
@@ -145,7 +155,7 @@ namespace Bit.Soul
         {
             if (Soul == null) return;
             if (paused) Save();
-            else CareRules.PassAbsence(Soul, DateTime.UtcNow); // back from another app on the phone
+            else CareRules.PassAbsence(Soul, DateTime.UtcNow, 0.6f + (float)rng.NextDouble()); // back from another app on the phone
         }
         void OnApplicationQuit() { Save(); }
     }

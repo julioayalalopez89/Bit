@@ -43,6 +43,7 @@ namespace Bit.World
         static readonly int DriftId = Shader.PropertyToID("_Drift");
         static readonly int FlipRateId = Shader.PropertyToID("_FlipRate");
         static readonly int SphereId = Shader.PropertyToID("_Sphere");
+        static readonly int LeastLightId = Shader.PropertyToID("_LeastLight");
         static readonly int MainTexId = Shader.PropertyToID("_MainTex");
 
         static readonly Vector2[] Corners =
@@ -60,6 +61,9 @@ namespace Bit.World
 
         // Multiplies the brightness of all glyphs. For blinking and pulsing.
         public float Intensity { get; set; } = 1f;
+
+        // The part of its light that it keeps outside of the flashlight (see DataField). 0 = the dark covers it.
+        public float LeastLight { get; set; }
 
         // Its glyphs are part of the wall, which is bent into a sphere (see WallSphere). Set it before SetGlyphs.
         public bool OnSphere { get; set; }
@@ -156,6 +160,7 @@ namespace Bit.World
             material.SetFloat(FadeFarId, fadeFar);
             material.SetFloat(DriftId, drift);
             material.SetFloat(FlipRateId, flipRate);
+            material.SetFloat(LeastLightId, LeastLight);
             material.SetFloat(SphereId, OnSphere ? WallSphere.Radius : 0f);
 
             var rp = new RenderParams(material)

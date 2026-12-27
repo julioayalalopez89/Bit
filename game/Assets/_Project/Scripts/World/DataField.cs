@@ -24,8 +24,6 @@ namespace Bit.World
         [Header("Flashlight")]
         [Tooltip("The player sees the world like with a flashlight. 1 = from the middle to the nearest side of the screen. x = the light starts to fade here, y = dark from here.")]
         [SerializeField] Vector2 beam = new Vector2(0.25f, 1.45f);
-        [Tooltip("The part of its light that a character, the orb or a falling bit keeps in the dark, so the player can still find it.")]
-        [SerializeField, Range(0f, 1f)] float leastLight = 0.35f;
 
         [Header("Camera")]
         [Tooltip("Set the main camera to a solid background color (palette background).")]
@@ -57,7 +55,7 @@ namespace Bit.World
 
         void LateUpdate()
         {
-            Shader.SetGlobalVector(BeamId, new Vector4(beam.x, beam.y, leastLight, 0f));
+            Shader.SetGlobalVector(BeamId, new Vector4(beam.x, beam.y, 0f, 0f));
             var main = VoidSetup.Main;
             var cam = Camera.main;
             if (main == null || main.Step <= 0f || cam == null) return;

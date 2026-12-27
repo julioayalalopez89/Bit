@@ -15,6 +15,7 @@ Shader "Bit/Glyph"
         _Drift ("Drift", Float) = 0.2
         _FlipRate ("Flip rate", Float) = 0.4
         _Sphere ("Radius of the wall sphere, 0 = flat", Float) = 0
+        _LeastLight ("Light it keeps outside of the flashlight", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -45,6 +46,7 @@ Shader "Bit/Glyph"
                 float _Drift;
                 float _FlipRate;
                 float _Sphere;
+                float _LeastLight;
             CBUFFER_END
 
             // The player's character, set by Character.cs for all glyphs, so the rain can react to it.
@@ -52,7 +54,7 @@ Shader "Bit/Glyph"
             float4 _BitTint;    // its color, 1 = there is a character
 
             // The player sees like with a flashlight, set by DataField.cs: where the light starts to fade, where it is dark
-            // (1 = the nearest side of the screen), and the light that everything except the wall keeps there. 0 = no flashlight.
+            // (1 = the nearest side of the screen). 0 = no flashlight.
             float4 _BitBeam;
 
             struct Attributes
@@ -147,7 +149,7 @@ Shader "Bit/Glyph"
                     float4 onScreen = TransformWorldToHClip(center);
                     float2 fromMiddle = onScreen.xy / max(0.01, onScreen.w) * _ScreenParams.xy / min(_ScreenParams.x, _ScreenParams.y);
                     float light = 1.0 - smoothstep(_BitBeam.x, _BitBeam.y, length(fromMiddle));
-                    brightness *= lerp(max(light, _BitBeam.z), light, rain);
+                    brightness *= max(light, _LeastLight);
                 }
 
                 Varyings o;

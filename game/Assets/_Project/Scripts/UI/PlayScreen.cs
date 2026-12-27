@@ -58,6 +58,7 @@ namespace Bit.UI
             var made = new GameObject(title, typeof(GlyphRenderer)).GetComponent<GlyphRenderer>();
             made.transform.SetParent(transform, false);
             made.OnSphere = true;
+            made.LeastLight = 0.35f; // the player has to see what comes
             made.SetLook(color, hueVariation: 0f, fadeNear: 20f, fadeFar: 45f, drift: 0f, flipRate: 0f);
             return made;
         }

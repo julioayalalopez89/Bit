@@ -10,7 +10,7 @@ namespace Bit.Creature
     // A flat character made of 0s and 1s that always faces the camera. Its form (robot, dog, ghost...) can be anything:
     // the drawings come from text files (see CharacterForm).
     // More bits = a bigger, more detailed drawing, always with a complete shape. Bits that are not enough for the next
-    // drawing yet make the body bigger and deeper, so every bit can be seen.
+    // drawing yet make this one grow (see DrawingGrowth), so every bit is part of the body.
     // Each action is written once and moves the body parts marked in the drawing (see CharacterDrawing),
     // so it works for every drawing. It has as many bits as the soul; new bits fly in from the orb.
     [RequireComponent(typeof(GlyphRenderer))]
@@ -72,12 +72,11 @@ namespace Bit.Creature
         Vector3[] morphFrom;     // where each pixel was before the last change
         float morphStart = -100f, actionStart;
         int bits, shown, legCount;
-        CharacterDrawing picture;
+        CharacterDrawing original, picture; // the drawing of the file, and the same one grown to the bits it has
         CharacterAction action;
         float facing = 1f;       // 1 = right, -1 = left
 
         // Measures of the drawing at rest.
-        float growth = 1f; // how much bigger the extra bits make it
         float step, ground, hip, bodyRight, headLeft, headBottom;
         Vector3 mouth;
 
@@ -239,10 +238,10 @@ namespace Bit.Creature
                 foreach (var p in form.Drawings)
                     if (p.Name == best.Standing) { best = p; break; }
 
-            bool changed = best != picture;
-            picture = best;
-            if (changed || !Mathf.Approximately(growth, Growth()))
+            if (best != original || picture == null || picture.Bits != Mathf.Max(bits, best.Bits))
             {
+                original = best;
+                picture = DrawingGrowth.Grow(best, bits);
                 Build();
                 StartMorph();
             }
@@ -310,7 +309,6 @@ namespace Bit.Creature
                 if (asleep) now[i].brightness *= 0.6f;
             }
             current = now;
-            if (bits > picture.Bits) now = WithDepth(now, source);
             if (action == CharacterAction.Call) now = WithSound(now, time);
             glyphs.SetGlyphs(flying.Count > 0 ? WithFlyingBits(now) : now);
         }
@@ -452,52 +450,6 @@ namespace Bit.Creature
             return all;
         }
 
-        // How many bits it has above what its drawing needs.
-        public int ExtraBits => picture != null ? Mathf.Max(0, bits - picture.Bits) : 0;
-
-        // The extra bits are the thickness of the body: darker bits behind the drawing, from the middle outward.
-        // When a layer is full the next one starts further back. They go a bit up and to the left, because the
-        // character always faces the camera and straight behind it nobody would see them.
-        GlyphInstance[] WithDepth(GlyphInstance[] body, Pixel[] source)
-        {
-            int extra = ExtraBits, made = 0;
-            var all = new GlyphInstance[body.Length + extra];
-            for (int layer = 1; made < extra; layer++)
-            {
-                int before = made;
-                for (int i = 0; i < body.Length && made < extra; i++)
-                {
-                    if (source[i].part == 'o') continue; // the eye stays a dark hole
-                    GlyphInstance g = body[i];
-                    g.position += new Vector3(-0.3f, 0.3f, 0.5f) * (step * layer);
-                    g.brightness = Mathf.Clamp(g.brightness, 0.5f, 1f) * 0.32f;
-                    all[made++] = g;
-                }
-                if (made == before) break;
-            }
-            body.CopyTo(all, extra); // last, so the drawing is in front
-            return all;
-        }
-
-        // How much bigger the extra bits make the drawing: it grows little by little to the size of the next one.
-        float Growth()
-        {
-            if (ExtraBits == 0) return 1f;
-            CharacterDrawing next = null;
-            foreach (var d in form.Drawings)
-                if (d.Bits > bits && (next == null || d.Bits < next.Bits)) next = d;
-            if (next == null || next.Bits <= picture.Bits) return 1f;
-            float full = Mathf.Clamp(Mathf.Sqrt(Cells(next) / (float)Cells(picture)), 1f, 1.35f);
-            return Mathf.Lerp(1f, full, ExtraBits / (float)(next.Bits - picture.Bits));
-        }
-
-        static int Cells(CharacterDrawing drawing)
-        {
-            int cols = 0;
-            foreach (string row in drawing.Rows) cols = Mathf.Max(cols, row.Length);
-            return Mathf.Max(1, cols * drawing.Rows.Length);
-        }
-
         // Bits on their way from the orb to the middle of the body.
         GlyphInstance[] WithFlyingBits(GlyphInstance[] body)
         {
@@ -525,8 +477,7 @@ namespace Bit.Creature
             bool sideView = false; // it has a head drawn in front of the body
             int cols = 0;
             foreach (string row in rows) cols = Mathf.Max(cols, row.Length);
-            growth = Growth();
-            step = Mathf.Min(maxPixelStep * Mathf.Sqrt(room) * growth, fitWidth / cols, fitSize.y * room / rows.Length);
+            step = Mathf.Min(maxPixelStep * Mathf.Sqrt(room), fitWidth / cols, fitSize.y * room / rows.Length);
             DrawnSize = new Vector2(cols, rows.Length) * step;
 
             int legTop = int.MaxValue;

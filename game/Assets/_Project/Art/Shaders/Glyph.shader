@@ -54,7 +54,8 @@ Shader "Bit/Glyph"
             float4 _BitTint;    // its color, 1 = there is a character
 
             // The player sees like with a flashlight, set by DataField.cs: where the light starts to fade, where it is dark
-            // (1 = the nearest side of the screen). 0 = no flashlight.
+            // (1 = the nearest side of the screen).
+            // zw: big falling digits as near as z keep _LeastLight there, and the ones farther than w keep nothing. x and y 0 = no flashlight.
             float4 _BitBeam;
 
             struct Attributes
@@ -156,7 +157,8 @@ Shader "Bit/Glyph"
                     float4 onScreen = TransformWorldToHClip(center);
                     float2 fromMiddle = onScreen.xy / max(0.01, onScreen.w) * _ScreenParams.xy / min(_ScreenParams.x, _ScreenParams.y);
                     float light = 1.0 - smoothstep(_BitBeam.x, _BitBeam.y, length(fromMiddle));
-                    brightness *= max(light, _LeastLight);
+                    float nearest = saturate((_BitBeam.w - length(v.positionOS.xz)) / max(0.01, _BitBeam.w - _BitBeam.z));
+                    brightness *= max(light, _LeastLight * lerp(1.0, nearest, falls));
                 }
 
                 Varyings o;

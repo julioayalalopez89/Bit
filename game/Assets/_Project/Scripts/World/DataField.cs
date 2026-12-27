@@ -31,6 +31,9 @@ namespace Bit.World
         [SerializeField] Vector2 farSize = new Vector2(1.3f, 4.2f);
         [Tooltip("From the middle of the world. The wall is at 11.")]
         [SerializeField] Vector2 farDistance = new Vector2(15f, 27f);
+        [Tooltip("How much of their light the nearest of them keep at the dark borders. 0 = the dark covers them like the rest.")]
+        [SerializeField, Range(0f, 1f)] float nearestKeepLight = 1f;
+        const float NearestPart = 0.45f; // of the distances. The light they keep gets less until here
 
         [Header("Flashlight")]
         [Tooltip("The player sees the world like with a flashlight. 1 = from the middle to the nearest side of the screen. x = the light starts to fade here, y = dark from here.")]
@@ -45,6 +48,7 @@ namespace Bit.World
 
         readonly GlyphRenderer[] parts = new GlyphRenderer[Parts];
         readonly float[] builtStep = new float[Parts];
+        GlyphRenderer far;
 
         void Start()
         {
@@ -58,7 +62,7 @@ namespace Bit.World
 
             if (farDigits > 0)
             {
-                var far = new GameObject("Far digits", typeof(GlyphRenderer)).GetComponent<GlyphRenderer>();
+                far = new GameObject("Far digits", typeof(GlyphRenderer)).GetComponent<GlyphRenderer>();
                 far.transform.SetParent(transform, false);
                 far.transform.position = WallSphere.Middle;
                 far.SetLook(wallColor, hueVariation: 0.03f, fadeNear: 14f, fadeFar: 42f, drift: 0f, flipRate: 0.12f);
@@ -75,7 +79,8 @@ namespace Bit.World
 
         void LateUpdate()
         {
-            Shader.SetGlobalVector(BeamId, new Vector4(beam.x, beam.y, 0f, 0f));
+            Shader.SetGlobalVector(BeamId, new Vector4(beam.x, beam.y, farDistance.x, Mathf.Lerp(farDistance.x, farDistance.y, NearestPart)));
+            if (far != null) far.LeastLight = nearestKeepLight;
             var main = VoidSetup.Main;
             var cam = Camera.main;
             if (main == null || main.Step <= 0f || cam == null) return;

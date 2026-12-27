@@ -2,17 +2,23 @@ using UnityEngine;
 
 namespace Bit.World
 {
-    // The void's background: a shell of dim 0s and 1s around the center, where Bit will be.
+    // The void's background: columns of 0s and 1s all around, with light falling down each one like digital rain.
+    // The digits stay in their place; the shader moves the light (GlyphInstance.fall), so it costs nothing per frame.
     // Put it on an empty GameObject at (0, 0, 0). It adds a GlyphRenderer if there isn't one.
     [RequireComponent(typeof(GlyphRenderer))]
     public class DataField : MonoBehaviour
     {
-        [SerializeField] int count = 4000;
-        [Tooltip("Empty space around the center, kept free for Bit.")]
-        [SerializeField] float innerRadius = 6f;
-        [SerializeField] float outerRadius = 40f;
-        [SerializeField] Vector2 sizeRange = new Vector2(0.25f, 0.6f);
-        [SerializeField] Vector2 brightnessRange = new Vector2(0.5f, 1.6f);
+        [Header("Rain")]
+        [SerializeField] Color rainColor = new Color(0.08f, 0.8f, 0.28f);
+        [SerializeField] int columns = 190;
+        [Tooltip("Distance of the columns from the center. Farther than the camera, so none passes in front of the character.")]
+        [SerializeField] Vector2 columnDistance = new Vector2(13f, 31f);
+        [SerializeField] float columnHeight = 46f;
+        [SerializeField] float digitSize = 0.8f;
+        [Tooltip("Brightness of the nearest and brightest columns. The character must stay brighter.")]
+        [SerializeField] float rainBrightness = 0.75f;
+        [Tooltip("Seconds the light takes to fall down a column: fastest and slowest.")]
+        [SerializeField] Vector2 fallSeconds = new Vector2(6f, 15f);
         [SerializeField] int seed = 1;
 
         [Header("Camera")]
@@ -22,7 +28,9 @@ namespace Bit.World
 
         void Start()
         {
-            GetComponent<GlyphRenderer>().SetGlyphs(Build());
+            var glyphs = GetComponent<GlyphRenderer>();
+            glyphs.SetLook(rainColor, hueVariation: 0.02f, fadeNear: 18f, fadeFar: 52f, drift: 0f, flipRate: 1.2f);
+            glyphs.SetGlyphs(Build());
 
             var cam = Camera.main;
             if (setupCamera && cam != null)
@@ -35,37 +43,35 @@ namespace Bit.World
         GlyphInstance[] Build()
         {
             var rng = new System.Random(seed);
-            var glyphs = new GlyphInstance[Mathf.Max(0, count)];
-            float in3 = innerRadius * innerRadius * innerRadius;
-            float out3 = outerRadius * outerRadius * outerRadius;
+            int rows = Mathf.Max(1, Mathf.RoundToInt(columnHeight / Mathf.Max(0.1f, digitSize)));
+            var glyphs = new GlyphInstance[Mathf.Max(0, columns) * rows];
 
-            for (int i = 0; i < glyphs.Length; i++)
+            for (int c = 0; c < columns; c++)
             {
-                // Uniform in the shell's volume: random direction, radius from the cube-root rule.
-                float r = Mathf.Pow(Mathf.Lerp(in3, out3, Next(rng)), 1f / 3f);
-                glyphs[i] = new GlyphInstance
+                // The golden angle spreads the columns evenly around, and the square root spreads them evenly in depth.
+                float angle = c * 2.399963f + Next(rng) * 0.5f;
+                float far = Mathf.Sqrt(Mathf.Lerp(columnDistance.x * columnDistance.x, columnDistance.y * columnDistance.y, (c + Next(rng)) / columns));
+                float start = Next(rng);
+                float speed = 1f / Mathf.Lerp(fallSeconds.x, fallSeconds.y, Next(rng));
+                float bright = rainBrightness * Mathf.Lerp(0.45f, 1f, Next(rng));
+                for (int r = 0; r < rows; r++)
                 {
-                    position = RandomDirection(rng) * r,
-                    size = Mathf.Lerp(sizeRange.x, sizeRange.y, Next(rng)),
-                    glyph = rng.Next(2),
-                    brightness = Mathf.Lerp(brightnessRange.x, brightnessRange.y, Next(rng)),
-                    phase = Next(rng),
-                    flicker = Next(rng),
-                };
+                    float height = r / (float)rows;
+                    glyphs[c * rows + r] = new GlyphInstance
+                    {
+                        position = new Vector3(Mathf.Cos(angle) * far, (height - 0.5f) * columnHeight, Mathf.Sin(angle) * far),
+                        size = digitSize,
+                        glyph = rng.Next(2),
+                        brightness = bright,
+                        phase = Next(rng),
+                        flicker = speed,
+                        fall = 1f + Mathf.Repeat(height + start, 1f),
+                    };
+                }
             }
             return glyphs;
         }
 
         static float Next(System.Random rng) => (float)rng.NextDouble();
-
-        static Vector3 RandomDirection(System.Random rng)
-        {
-            while (true)
-            {
-                var v = new Vector3(Next(rng) * 2f - 1f, Next(rng) * 2f - 1f, Next(rng) * 2f - 1f);
-                float m = v.sqrMagnitude;
-                if (m > 0.0001f && m <= 1f) return v / Mathf.Sqrt(m);
-            }
-        }
     }
 }

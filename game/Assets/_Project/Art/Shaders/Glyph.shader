@@ -49,7 +49,7 @@ Shader "Bit/Glyph"
             {
                 float4 positionOS : POSITION;  // glyph center (same for all 4 corners)
                 float4 data0 : TEXCOORD0;      // corner.x, corner.y, size, glyph (0/1)
-                float4 data1 : TEXCOORD1;      // brightness, phase, flicker, unused
+                float4 data1 : TEXCOORD1;      // brightness, phase, flicker, fall (0 = normal, 1..2 = place in a rain column)
             };
 
             struct Varyings
@@ -99,6 +99,13 @@ Shader "Bit/Glyph"
                 float3 hsv = RgbToHsv(_Color.rgb);
                 hsv.x = frac(hsv.x + 1.0 + (Hash(phase * 57.0 + 3.0) * 2.0 - 1.0) * _HueVariation);
                 float3 tint = HsvToRgb(hsv);
+
+                // Rain: a light falls down the column (flicker = speed) and leaves a trail that fades above it.
+                float behind = frac(v.data1.w + t * flicker);
+                float rain = step(0.5, v.data1.w);
+                float head = exp(-behind * 60.0);
+                tint = lerp(tint, tint + head * float3(0.55, 0.55, 0.55), rain);
+                brightness *= lerp(1.0, 0.05 + exp(-behind * 5.0), rain);
 
                 Varyings o;
                 o.positionCS = TransformWorldToHClip(world);

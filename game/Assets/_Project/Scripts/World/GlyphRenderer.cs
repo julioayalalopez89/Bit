@@ -13,6 +13,7 @@ namespace Bit.World
         public float brightness;
         public float phase;        // 0..1
         public float flicker;      // 0..1
+        public float fall;         // 0 = normal. 1..2 = part of a rain column: its place in it, and flicker is the speed (rounds per second)
     }
 
     // Draws many 0/1 glyphs in one draw call (no GameObject per glyph).
@@ -100,7 +101,7 @@ namespace Bit.World
                 {
                     positions.Add(g.position);
                     data0.Add(new Vector4(Corners[c].x, Corners[c].y, g.size, g.glyph));
-                    data1.Add(new Vector4(g.brightness, g.phase, g.flicker, 0f));
+                    data1.Add(new Vector4(g.brightness, g.phase, g.flicker, g.fall));
                 }
                 int v = i * 4, t = i * 6;
                 indices[t] = v; indices[t + 1] = v + 1; indices[t + 2] = v + 2;

@@ -11,12 +11,18 @@ namespace Bit.UI
     {
         static readonly Color EnergyColor = new Color(0.3f, 0.85f, 0.45f);
         static readonly Color MoodColor = new Color(1f, 0.45f, 0.7f);
+        static readonly Color LostColor = new Color(1f, 0.35f, 0.3f);
 
         static CareScreen instance;
 
         Character character;
         string message;
         float messageUntil, jumpUntil;
+
+        // The last change in bits, shown big when it happens or when the player comes back home.
+        const float ChangeSeconds = 2.2f;
+        int seenBits = -1, change;
+        float changeStart = -100f;
 
         static float ButtonsTop => GameUi.Bottom - GameUi.Unit * 1.5f;
         static Rect FeedButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 0, 3);
@@ -53,6 +59,7 @@ namespace Bit.UI
             if (character == null) character = VoidSetup.Main;
             var keeper = SoulKeeper.Instance;
             if (!GameScreen.Is(Screens.Home) || keeper == null || keeper.Soul == null || character == null) return;
+            SeeChange(keeper.Soul.Bits);
             if (BitTestBar.Active) return; // the test bar chooses the action
 
             if (Time.time >= jumpUntil)
@@ -72,6 +79,30 @@ namespace Bit.UI
             }
         }
 
+        void SeeChange(int bits)
+        {
+            if (bits == seenBits) return;
+            if (seenBits >= 0)
+            {
+                // A change that comes while another is still shown is added to it.
+                bool showing = Time.time - changeStart < ChangeSeconds;
+                change = bits - seenBits + (showing ? change : 0);
+                changeStart = Time.time;
+            }
+            seenBits = bits;
+        }
+
+        void DrawChange(float u)
+        {
+            float t = (Time.time - changeStart) / ChangeSeconds;
+            if (t >= 1f || change == 0) return;
+            Color color = change > 0 ? EnergyColor : LostColor;
+            color.a = Mathf.Clamp01((1f - t) * 3f);
+            float pop = 1.3f + 0.5f * Mathf.Clamp01(1f - t * 6f); // starts bigger
+            string text = (change > 0 ? "+" : "-") + Mathf.Abs(change) + (Mathf.Abs(change) == 1 ? " bit" : " bits");
+            GameUi.Text(new Rect(GameUi.Left, Screen.height * (0.33f - 0.06f * t), GameUi.Width, u * 2f), text, color, pop);
+        }
+
         void OnGUI()
         {
             var keeper = SoulKeeper.Instance;
@@ -81,8 +112,13 @@ namespace Bit.UI
             var soul = keeper.Soul;
             Color color = GameUi.ColorOf(character.Form);
             float u = GameUi.Unit, y = GameUi.Top;
+            // The counter runs to the new number, in green or red.
+            float age = Time.time - changeStart;
+            int shown = soul.Bits - Mathf.RoundToInt(change * (1f - Mathf.Clamp01(age / 0.8f)));
+            Color counter = age < ChangeSeconds && change != 0 ? change > 0 ? EnergyColor : LostColor : color;
+            DrawChange(u);
             GameUi.Text(new Rect(GameUi.Left, y, GameUi.Width * 0.75f, u * 0.7f),
-                character.Form.Name + "   " + soul.Bits + " / " + Mathf.Max(soul.Bits, keeper.OfflineBitLimit) + " bits", color, 0.5f, TextAnchor.MiddleLeft);
+                character.Form.Name + "   " + shown + " / " + Mathf.Max(soul.Bits, keeper.OfflineBitLimit) + " bits", counter, 0.5f, TextAnchor.MiddleLeft);
             y += u * 0.75f;
             GameUi.Bar(GameUi.Cell(y, u * 0.45f, 0, 2), "Energy", soul.Needs.Energy, EnergyColor);
             GameUi.Bar(GameUi.Cell(y, u * 0.45f, 1, 2), "Mood", soul.Needs.Mood, MoodColor);

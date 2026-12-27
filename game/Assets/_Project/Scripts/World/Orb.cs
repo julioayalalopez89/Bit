@@ -47,7 +47,7 @@ namespace Bit.World
             transform.localPosition = home + Vector3.up * (floatHeight * Mathf.Sin(t / floatSeconds));
             transform.localRotation = Quaternion.Euler(0f, Time.time * spin, 15f);
             flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 3f);
-            glyphs.Intensity = 1f + 0.3f * Mathf.Sin(t / pulseSeconds) + flash;
+            glyphs.Intensity = 0.55f + 0.15f * Mathf.Sin(t / pulseSeconds) + flash;
 
             if (GameScreen.Current != Screens.Home) glyphs.Intensity = 0f;
 

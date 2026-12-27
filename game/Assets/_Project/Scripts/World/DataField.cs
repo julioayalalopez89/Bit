@@ -2,37 +2,42 @@ using UnityEngine;
 
 namespace Bit.World
 {
-    // The background: a wall of 0s and 1s, with light falling down its columns like digital rain. The character is not in
-    // front of it: it is made by lighting up digits of this wall (see Character.IntoTheWall), so both share the same grid
-    // and the same digits. The wall uses the character's pixel size and is built again when that changes.
+    // The background: a wall of 0s and 1s all around the camera (see WallSphere), with light falling down its columns like
+    // digital rain. The character is not in front of it: it is made by lighting up digits of this wall (see
+    // Character.IntoTheWall), so both share the same grid and the same digits. The wall uses the character's pixel size.
+    // It is cut in parts from side to side. A part is built when the camera sees it, so a phone never holds all of it.
     // The digits stay in their place; the shader moves the light (GlyphInstance.fall), so it costs nothing per frame.
-    // Put it on an empty GameObject at (0, 0, 0). It adds a GlyphRenderer if there isn't one.
-    [RequireComponent(typeof(GlyphRenderer))]
+    // Put it on an empty GameObject at (0, 0, 0).
     public class DataField : MonoBehaviour
     {
         public const float FlipRate = 0.5f; // how often a digit changes. The character uses the same
-        const int MostDigits = 45000;
         const float RoundHeight = 24f;      // the light starts again at the top after this height
+        const int Parts = 16;
+        const int PartsPerFrame = 3;
+        const float Highest = 75f;          // degrees up and down. The camera never sees more
 
         [Header("Wall")]
         [SerializeField] Color wallColor = new Color(0.08f, 0.8f, 0.28f);
-        [Tooltip("The character must stay brighter.")]
-        [SerializeField] float wallBrightness = 0.6f;
-        [Tooltip("Size of the wall compared with what the screen shows, so its end is not seen when the camera turns.")]
-        [SerializeField] Vector2 wallSize = new Vector2(1.9f, 21f);
+        [Tooltip("Low, so the character stands out.")]
+        [SerializeField] float wallBrightness = 0.32f;
 
         [Header("Camera")]
         [Tooltip("Set the main camera to a solid background color (palette background).")]
         [SerializeField] bool setupCamera = true;
         [SerializeField] Color background = new Color32(0x07, 0x11, 0x0B, 0xFF);
 
-        GlyphRenderer glyphs;
-        float step, width;
+        readonly GlyphRenderer[] parts = new GlyphRenderer[Parts];
+        readonly float[] builtStep = new float[Parts];
 
         void Start()
         {
-            glyphs = GetComponent<GlyphRenderer>();
-            glyphs.SetLook(wallColor, hueVariation: 0f, fadeNear: 11f, fadeFar: 24f, drift: 0f, flipRate: FlipRate);
+            for (int i = 0; i < Parts; i++)
+            {
+                parts[i] = new GameObject("Wall " + i, typeof(GlyphRenderer)).GetComponent<GlyphRenderer>();
+                parts[i].transform.SetParent(transform, false);
+                parts[i].OnSphere = true;
+                parts[i].SetLook(wallColor, hueVariation: 0f, fadeNear: 14f, fadeFar: 24f, drift: 0f, flipRate: FlipRate);
+            }
 
             var cam = Camera.main;
             if (setupCamera && cam != null)
@@ -45,35 +50,55 @@ namespace Bit.World
         void LateUpdate()
         {
             var main = VoidSetup.Main;
-            if (main == null || main.Step <= 0f) return;
-            if (Mathf.Approximately(main.Step, step) && Mathf.Abs(main.VisibleWidth - width) < 0.3f) return;
-            step = main.Step;
-            width = main.VisibleWidth;
-            glyphs.SetGlyphs(Build());
+            var cam = Camera.main;
+            if (main == null || main.Step <= 0f || cam == null) return;
+
+            // How far to each side the camera sees. Looking up or down it sees more columns, because they come together.
+            float up = cam.fieldOfView * 0.5f, side = Mathf.Atan(Mathf.Tan(up * Mathf.Deg2Rad) * cam.aspect) * Mathf.Rad2Deg;
+            Vector3 angles = cam.transform.eulerAngles;
+            float highest = Mathf.Min(80f, Mathf.Abs(Mathf.DeltaAngle(0f, angles.x)) + up);
+            float sees = side / Mathf.Cos(highest * Mathf.Deg2Rad) + 12f; // 12 = the camera can be a little off the middle
+
+            int left = PartsPerFrame;
+            for (int i = 0; i < Parts && left > 0; i++)
+            {
+                if (Mathf.Approximately(builtStep[i], main.Step)) continue;
+                float middle = (i + 0.5f) * 360f / Parts - 180f;
+                if (Mathf.Abs(Mathf.DeltaAngle(middle, angles.y)) > sees + 180f / Parts) continue;
+                builtStep[i] = main.Step;
+                parts[i].SetGlyphs(Build(i, main.Step));
+                left--;
+            }
         }
 
-        GlyphInstance[] Build()
+        GlyphInstance[] Build(int part, float step)
         {
-            int right = Mathf.CeilToInt(width * wallSize.x * 0.5f / step), up = Mathf.CeilToInt(wallSize.y * 0.5f / step);
-            right = Mathf.Min(right, (MostDigits / (up * 2 + 1) - 1) / 2);
-            var all = new GlyphInstance[(right * 2 + 1) * (up * 2 + 1)];
-            int i = 0;
-            for (int c = -right; c <= right; c++)
+            int around = Mathf.FloorToInt(2f * Mathf.PI * WallSphere.Radius / step); // columns of the whole sphere
+            int from = around * part / Parts - around / 2, to = around * (part + 1) / Parts - around / 2;
+            int up = Mathf.FloorToInt(Highest * Mathf.Deg2Rad * WallSphere.Radius / step);
+            var all = new System.Collections.Generic.List<GlyphInstance>((to - from) * (up * 2 + 1));
+            for (int r = -up; r <= up; r++)
             {
-                float bright = wallBrightness * (0.55f + 0.45f * Chance(c, 77));
-                for (int r = -up; r <= up; r++)
-                    all[i++] = new GlyphInstance
+                // Near the top and the bottom the columns come together, so some of them end.
+                float narrow = Mathf.Cos(r * step / WallSphere.Radius);
+                int every = narrow > 0.55f ? 1 : 2;
+                float size = step * 1.15f * Mathf.Min(1f, narrow * every);
+                for (int c = from; c < to; c++)
+                {
+                    if (every == 2 && (c & 1) != 0) continue;
+                    all.Add(new GlyphInstance
                     {
                         position = new Vector3(c * step, r * step, 0f),
-                        size = step * 1.15f,
+                        size = size,
                         glyph = DigitAt(c, r),
-                        brightness = bright,
+                        brightness = wallBrightness * (0.55f + 0.45f * Chance(c, 77)),
                         phase = PhaseAt(c, r),
                         flicker = SpeedAt(c),
                         fall = 1f + PlaceAt(c, r, step),
-                    };
+                    });
+                }
             }
-            return all;
+            return all.ToArray();
         }
 
         // What each cell of the wall shows. The character asks for the cells it lights up.

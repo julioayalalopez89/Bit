@@ -42,6 +42,7 @@ namespace Bit.World
         static readonly int FadeFarId = Shader.PropertyToID("_FadeFar");
         static readonly int DriftId = Shader.PropertyToID("_Drift");
         static readonly int FlipRateId = Shader.PropertyToID("_FlipRate");
+        static readonly int SphereId = Shader.PropertyToID("_Sphere");
         static readonly int MainTexId = Shader.PropertyToID("_MainTex");
 
         static readonly Vector2[] Corners =
@@ -52,13 +53,16 @@ namespace Bit.World
 
         Mesh mesh;
         Material material;
-        Texture2D atlas;
+        static Texture2D atlas; // the same for all
         int count;
 
         public int Count => count;
 
         // Multiplies the brightness of all glyphs. For blinking and pulsing.
         public float Intensity { get; set; } = 1f;
+
+        // Its glyphs are part of the wall, which is bent into a sphere (see WallSphere). Set it before SetGlyphs.
+        public bool OnSphere { get; set; }
 
         // Sets the look from code, for objects created while the game runs.
         public void SetLook(Color color, float hueVariation, float fadeNear, float fadeFar, float drift, float flipRate)
@@ -94,6 +98,8 @@ namespace Bit.World
             var data1 = new List<Vector4>(vertexCount);
             var indices = new int[count * 6];
             float maxReach = 0f;
+            Vector3 low = Vector3.positiveInfinity, high = Vector3.negativeInfinity;
+            Vector3 origin = transform.position;
 
             for (int i = 0; i < count; i++)
             {
@@ -108,6 +114,10 @@ namespace Bit.World
                 indices[t] = v; indices[t + 1] = v + 1; indices[t + 2] = v + 2;
                 indices[t + 3] = v; indices[t + 4] = v + 2; indices[t + 5] = v + 3;
                 maxReach = Mathf.Max(maxReach, g.position.magnitude + g.size);
+                if (!OnSphere) continue;
+                Vector3 bent = WallSphere.Bend(origin + g.position) - origin;
+                low = Vector3.Min(low, bent);
+                high = Vector3.Max(high, bent);
             }
 
             mesh.indexFormat = vertexCount > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
@@ -117,6 +127,7 @@ namespace Bit.World
             mesh.SetIndices(indices, MeshTopology.Triangles, 0, false);
             // The shader moves vertices (billboard + drift), so give the bounds some margin.
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2f * (maxReach + drift + 1f));
+            if (OnSphere) mesh.bounds = new Bounds((low + high) * 0.5f, high - low + Vector3.one * 2f * (drift + 1f));
         }
 
         bool EnsureMaterial()
@@ -129,7 +140,7 @@ namespace Bit.World
                 enabled = false;
                 return false;
             }
-            atlas = GlyphAtlas.Create();
+            if (atlas == null) atlas = GlyphAtlas.Create();
             material = new Material(shader) { name = "Glyphs (runtime)" };
             material.SetTexture(MainTexId, atlas);
             return true;
@@ -145,6 +156,7 @@ namespace Bit.World
             material.SetFloat(FadeFarId, fadeFar);
             material.SetFloat(DriftId, drift);
             material.SetFloat(FlipRateId, flipRate);
+            material.SetFloat(SphereId, OnSphere ? WallSphere.Radius : 0f);
 
             var rp = new RenderParams(material)
             {
@@ -159,7 +171,6 @@ namespace Bit.World
         {
             if (mesh != null) Destroy(mesh);
             if (material != null) Destroy(material);
-            if (atlas != null) Destroy(atlas);
         }
     }
 }

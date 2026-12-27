@@ -83,7 +83,7 @@ namespace Bit.Creature
 
         // Where it usually is. The other screens move it from there.
         public Vector3 Home => home;
-        // How far it is from home, on the plane that faces the camera: x = right, y = up.
+        // How far it is from home on the wall: x = right, y = up.
         public Vector3 Place { get; set; }
         public bool LooksLeft { get; set; }
         // When it walks, it stays in its place instead of going to both sides.
@@ -154,9 +154,7 @@ namespace Bit.Creature
         public Vector3 ScreenToPlace(Vector2 screenPoint)
         {
             if (Camera.main == null) return Vector3.zero;
-            Ray ray = Camera.main.ScreenPointToRay(screenPoint);
-            var plane = new Plane(transform.forward, home);
-            return plane.Raycast(ray, out float far) ? Quaternion.Inverse(transform.rotation) * (ray.GetPoint(far) - home) : Vector3.zero;
+            return WallSphere.Hit(Camera.main.ScreenPointToRay(screenPoint)) - home;
         }
 
         public CharacterForm Form
@@ -199,6 +197,7 @@ namespace Bit.Creature
         void Awake()
         {
             glyphs = GetComponent<GlyphRenderer>();
+            glyphs.OnSphere = true;
             fitWidth = FitWidth();
             Form = CharacterForm.Find("Robot"); // until the player has chosen
             if (form == null) { Debug.LogError("[Character] No forms in Resources/Characters."); enabled = false; }
@@ -239,8 +238,7 @@ namespace Bit.Creature
             {
                 var camera = Camera.main;
                 if (camera == null) return fitSize.x;
-                float distance = Vector3.Distance(camera.transform.position, home);
-                return 2f * distance * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) * camera.aspect;
+                return 2f * WallSphere.Radius * Mathf.Atan(Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) * camera.aspect);
             }
         }
 
@@ -384,7 +382,7 @@ namespace Bit.Creature
             if (now > waves) waveStart = Time.time;
             waves = now;
 
-            Vector3 center = transform.position;
+            Vector3 center = WallSphere.Bend(transform.position);
             Shader.SetGlobalVector(CenterId, new Vector4(center.x, center.y, center.z, Time.time - waveStart));
             Color c = form.Color.linear;
             Shader.SetGlobalVector(TintId, new Vector4(c.r, c.g, c.b, 1f));

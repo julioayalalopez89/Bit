@@ -14,6 +14,7 @@ Shader "Bit/Glyph"
         _FadeFar ("Fade far", Float) = 45
         _Drift ("Drift", Float) = 0.2
         _FlipRate ("Flip rate", Float) = 0.4
+        _Sphere ("Radius of the wall sphere, 0 = flat", Float) = 0
     }
     SubShader
     {
@@ -43,6 +44,7 @@ Shader "Bit/Glyph"
                 float _FadeFar;
                 float _Drift;
                 float _FlipRate;
+                float _Sphere;
             CBUFFER_END
 
             // The player's character, set by Character.cs for all glyphs, so the rain can react to it.
@@ -84,6 +86,13 @@ Shader "Bit/Glyph"
                     cos(t * 0.09 + p * 2.3));
                 float3 center = TransformObjectToWorld(local);
 
+                // Bends the flat wall into a sphere around the camera. The same as WallSphere.Bend.
+                if (_Sphere > 0.0)
+                {
+                    float turn = center.x / _Sphere, rise = center.y / _Sphere;
+                    center = float3(0.0, 0.0, -_Sphere) + (_Sphere + center.z) * float3(sin(turn) * cos(rise), sin(rise), cos(turn) * cos(rise));
+                }
+
                 // Billboard: spread the corner along the camera's right/up vectors.
                 float3 right = UNITY_MATRIX_V[0].xyz;
                 float3 up = UNITY_MATRIX_V[1].xyz;
@@ -108,7 +117,7 @@ Shader "Bit/Glyph"
                 float behind = frac(v.data1.w + t * flicker);
                 float rain = step(0.5, v.data1.w) * step(v.data1.w, 2.5);
                 float head = exp(-behind * 90.0);
-                tint = lerp(tint, tint + head * float3(0.55, 0.55, 0.55), rain);
+                tint = lerp(tint, tint + head * float3(0.25, 0.25, 0.25), rain);
                 brightness *= lerp(1.0, 0.13 + exp(-behind * 6.0), rain);
 
                 // The rain around the character takes its color, and is darker right behind it so it stays easy to see.
@@ -121,7 +130,7 @@ Shader "Bit/Glyph"
                 float wave1 = exp(-ring * ring) * saturate(1.0 - age / 1.4) * _BitTint.w * rain;
                 tint = lerp(tint, _BitTint.rgb, saturate(near * 0.6 + wave1));
                 brightness *= 1.0 - 0.45 * exp(-away * away * 30.0) * _BitTint.w * rain;
-                brightness += wave1 * 0.2;
+                brightness += wave1 * 0.12;
 
                 // The same rain falls through a body: a green light goes down each of its columns.
                 float through = step(2.5, v.data1.w) * exp(-(v.data1.w - 3.0) * 9.0);

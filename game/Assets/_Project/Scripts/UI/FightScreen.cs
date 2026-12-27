@@ -177,7 +177,7 @@ namespace Bit.UI
         void Damage(Character who, int damage)
         {
             if (damage <= 0 || Camera.main == null) return;
-            Vector3 p = Camera.main.WorldToScreenPoint(who.transform.position);
+            Vector3 p = Camera.main.WorldToScreenPoint(WallSphere.Bend(who.transform.position));
             float u = GameUi.Unit, rise = (Time.time - turnStart) / TurnSeconds;
             GameUi.Text(new Rect(p.x - u * 2f, Screen.height - p.y - u * (1f + rise * 2f), u * 4f, u * 1.2f), "-" + damage, HurtColor, 1f);
         }

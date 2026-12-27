@@ -9,7 +9,8 @@ namespace Bit.Creature
 
     // A flat character made of 0s and 1s that always faces the camera. Its form (robot, dog, ghost...) can be anything:
     // the drawings come from text files (see CharacterForm).
-    // More bits = a bigger, more detailed drawing, always with a complete shape.
+    // More bits = a bigger, more detailed drawing, always with a complete shape. Bits that are not enough for the next
+    // drawing yet circle around it, so every bit can be seen.
     // Each action is written once and moves the body parts marked in the drawing (see CharacterDrawing),
     // so it works for every drawing. It has as many bits as the soul; new bits fly in from the orb.
     [RequireComponent(typeof(GlyphRenderer))]
@@ -307,6 +308,7 @@ namespace Bit.Creature
                 if (asleep) now[i].brightness *= 0.6f;
             }
             current = now;
+            if (bits > picture.Bits) now = WithLooseBits(now);
             if (action == CharacterAction.Call) now = WithSound(now, time);
             glyphs.SetGlyphs(flying.Count > 0 ? WithFlyingBits(now) : now);
         }
@@ -443,6 +445,35 @@ namespace Bit.Creature
                     glyph = i % 2,
                     brightness = u > 0f && u < 1f ? 1.2f * (1f - u) : 0f,
                     phase = 0.3f * i,
+                };
+            }
+            return all;
+        }
+
+        // How many bits it has above what its drawing needs.
+        public int LooseBits => picture != null ? Mathf.Max(0, bits - picture.Bits) : 0;
+
+        // They turn around the body like small moons, in front of it and behind it.
+        GlyphInstance[] WithLooseBits(GlyphInstance[] body)
+        {
+            int loose = LooseBits;
+            var all = new GlyphInstance[body.Length + loose];
+            body.CopyTo(all, 0);
+            float size = Mathf.Clamp(step, 0.16f, 0.3f);
+            float radius = DrawnSize.x * 0.5f + 0.35f * Mathf.Sqrt(room);
+            float height = Mathf.Max(DrawnSize.y, 0.8f);
+            for (int i = 0; i < loose; i++)
+            {
+                // The golden ratio spreads any number of them evenly, and a new one does not move the others.
+                float spread = Mathf.Repeat((i + 0.5f) * 0.618034f, 1f);
+                float a = i * 2.399963f + Time.time * 0.7f;
+                all[body.Length + i] = new GlyphInstance
+                {
+                    position = new Vector3(Mathf.Cos(a) * radius, (spread - 0.5f) * height, Mathf.Sin(a) * radius),
+                    size = size,
+                    glyph = i % 2,
+                    brightness = 1.3f,
+                    phase = spread,
                 };
             }
             return all;

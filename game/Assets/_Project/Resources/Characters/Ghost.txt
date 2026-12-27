@@ -8,6 +8,15 @@ color BFA8FF
 == Puff
 ##
 ##
+== Tiny
+ ##
+#oo#
+####
+== Little
+ ###
+#o#o#
+#####
+# # #
 == Small
  ###
 #o#o#

@@ -16,13 +16,6 @@ namespace Bit.EditorTools
         const string Folder = "Assets/_Project/Resources/Characters";
         const float SideWidth = 190f;
 
-        static readonly (char mark, string name)[] Parts =
-        {
-            (' ', "Empty"), ('#', "Body"), ('d', "Body, dark"), ('b', "Body, bright"), ('h', "Head"), ('+', "Head or ear, dark"),
-            ('n', "Nose"), ('o', "Eye"), ('j', "Jaw"), ('t', "Tail or tentacle"),
-            ('1', "Leg 1 (back)"), ('2', "Leg 2"), ('3', "Leg 3"), ('4', "Leg 4 (front)"),
-            ('5', "Leg 1, dark"), ('6', "Leg 2, dark"), ('7', "Leg 3, dark"), ('8', "Leg 4, dark"),
-        };
         static readonly string[] ActionNames = { "Base drawing", "Idle", "Walk", "Jump", "Call", "Sleep" };
 
         [SerializeField] string formName = "Dog", drawingName, unsavedText;
@@ -141,6 +134,7 @@ namespace Bit.EditorTools
             Toolbar();
             if (file == null || file.Drawings().Count == 0) { EditorGUILayout.HelpBox("This file has no drawings.", MessageType.Warning); return; }
 
+            if (File.Exists(CharacterForm.OwnPath(formName))) OwnVersion();
             var drawing = file.Drawing(drawingName) ?? file.Drawings()[0];
             drawingName = drawing.Name;
             var pictures = action == 0 ? new List<CharacterFile.Block> { drawing } : file.Pictures(drawing.Name, Action);
@@ -155,6 +149,29 @@ namespace Bit.EditorTools
                     frame = Mathf.Clamp(frame, 0, pictures.Count - 1);
                     if (PictureBar(drawing, pictures)) return; // the list changed
                     Canvas(pictures[frame]);
+                }
+            }
+        }
+
+        // The editor inside the game saves the player's version on this computer, and the game shows that one.
+        void OwnVersion()
+        {
+            EditorGUILayout.HelpBox("You changed " + formName + " inside the game. On this computer the game shows that version, not this file.", MessageType.Warning);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Use the game's version here", GUILayout.Width(200f)))
+                {
+                    Remember();
+                    file = CharacterFile.Parse(PathOf(formName), File.ReadAllText(CharacterForm.OwnPath(formName)));
+                    Changed();
+                    SaveChanges();
+                    CharacterForm.DeleteOwn(formName);
+                }
+                if (GUILayout.Button("Delete the game's version", GUILayout.Width(200f)) &&
+                    EditorUtility.DisplayDialog("Drawing Editor", "Delete the changes you made to " + formName + " inside the game?", "Delete", "Cancel"))
+                {
+                    CharacterForm.DeleteOwn(formName);
+                    CharacterForm.Reload();
                 }
             }
         }
@@ -194,12 +211,12 @@ namespace Bit.EditorTools
         void Palette()
         {
             GUILayout.Label("Paint with", EditorStyles.boldLabel);
-            for (int i = 0; i < Parts.Length; i++)
+            for (int i = 0; i < DrawingParts.All.Length; i++)
             {
                 Rect row = GUILayoutUtility.GetRect(SideWidth - 10f, 19f);
                 if (i == part) EditorGUI.DrawRect(row, new Color(0.25f, 0.45f, 0.75f, 0.6f));
-                EditorGUI.DrawRect(new Rect(row.x + 4f, row.y + 3f, 13f, 13f), ColorOf(Parts[i].mark));
-                GUI.Label(new Rect(row.x + 24f, row.y, row.width - 24f, row.height), Parts[i].name);
+                EditorGUI.DrawRect(new Rect(row.x + 4f, row.y + 3f, 13f, 13f), DrawingParts.ColorOf(DrawingParts.All[i].mark));
+                GUI.Label(new Rect(row.x + 24f, row.y, row.width - 24f, row.height), DrawingParts.All[i].name);
                 if (Event.current.type == EventType.MouseDown && row.Contains(Event.current.mousePosition)) { part = i; Event.current.Use(); Repaint(); }
             }
             GUILayout.Space(6f);
@@ -278,7 +295,7 @@ namespace Bit.EditorTools
             {
                 for (int r = 0; r < rows; r++)
                     for (int c = 0; c < cols; c++)
-                        EditorGUI.DrawRect(new Rect(origin.x + c * size, origin.y + r * size, size - 1f, size - 1f), ColorOf(block.Grid[r][c]));
+                        EditorGUI.DrawRect(new Rect(origin.x + c * size, origin.y + r * size, size - 1f, size - 1f), DrawingParts.ColorOf(block.Grid[r][c]));
             }
             Paint(block, origin, size);
             GUI.EndScrollView();
@@ -295,7 +312,7 @@ namespace Bit.EditorTools
             if (r < 0 || c < 0 || r >= block.Grid.Length || c >= block.Grid[0].Length) return;
             if (press && e.alt)
             {
-                part = Mathf.Max(0, Array.FindIndex(Parts, p => p.mark == block.Grid[r][c]));
+                part = Mathf.Max(0, Array.FindIndex(DrawingParts.All, p => p.mark == block.Grid[r][c]));
                 Repaint();
             }
             else
@@ -305,36 +322,11 @@ namespace Bit.EditorTools
                     Remember();
                     playing = false;
                     painting = true;
-                    paint = e.button == 1 ? ' ' : Parts[part].mark;
+                    paint = e.button == 1 ? ' ' : DrawingParts.All[part].mark;
                 }
                 if (block.Grid[r][c] != paint) { block.Grid[r][c] = paint; block.Changed = true; Changed(); }
             }
             e.Use();
-        }
-
-        static Color ColorOf(char mark)
-        {
-            switch (mark)
-            {
-                case '#': return new Color(0.85f, 0.6f, 0.3f);
-                case 'd': return new Color(0.5f, 0.35f, 0.2f);
-                case 'b': return new Color(1f, 0.85f, 0.6f);
-                case 'h': return new Color(0.95f, 0.8f, 0.3f);
-                case '+': return new Color(0.55f, 0.48f, 0.2f);
-                case 'n': return Color.white;
-                case 'o': return new Color(0.2f, 0.4f, 0.95f);
-                case 'j': return new Color(0.95f, 0.4f, 0.45f);
-                case 't': return new Color(0.75f, 0.45f, 0.95f);
-                case '1': return new Color(0.3f, 0.8f, 0.45f);
-                case '2': return new Color(0.3f, 0.75f, 0.75f);
-                case '3': return new Color(0.5f, 0.85f, 0.3f);
-                case '4': return new Color(0.35f, 0.65f, 0.95f);
-                case '5': return new Color(0.15f, 0.42f, 0.23f);
-                case '6': return new Color(0.15f, 0.4f, 0.4f);
-                case '7': return new Color(0.27f, 0.45f, 0.16f);
-                case '8': return new Color(0.18f, 0.34f, 0.5f);
-                default: return new Color(0.13f, 0.15f, 0.14f);
-            }
         }
     }
 }

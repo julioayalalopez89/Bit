@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Bit.UI
 {
-    // Home: shows the character's bits, energy and mood, with buttons to feed it, play and fight.
+    // Home: shows the character's bits, energy and mood, with buttons to feed it, play, fight and edit its drawing.
     // It lies down when it is tired and jumps when it eats.
     public class CareScreen : MonoBehaviour
     {
@@ -25,9 +25,10 @@ namespace Bit.UI
         float changeStart = -100f;
 
         static float ButtonsTop => GameUi.Bottom - GameUi.Unit * 1.5f;
-        static Rect FeedButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 0, 3);
-        static Rect PlayButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 1, 3);
-        static Rect FightButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 2, 3);
+        static Rect FeedButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 0, 4);
+        static Rect PlayButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 1, 4);
+        static Rect FightButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 2, 4);
+        static Rect EditButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 3, 4);
 
         // True if a press here (screen pixels, y up) belongs to the buttons, not to the camera or the orb.
         public static bool Covers(Vector2 p) => GameScreen.Current == Screens.Home && Screen.height - p.y >= ButtonsTop;
@@ -67,6 +68,7 @@ namespace Bit.UI
 
             if (!GameUi.PointerDown(out Vector2 p)) return;
             if (FeedButton.Contains(p)) Feed();
+            else if (EditButton.Contains(p)) GameScreen.Go(Screens.Edit);
             else if (PlayButton.Contains(p))
             {
                 if (keeper.StartPlay()) GameScreen.Go(Screens.Play);
@@ -129,6 +131,7 @@ namespace Bit.UI
             GameUi.Button(FeedButton, "Feed", "+ energy, + 1 bit", color, !CareRules.IsFull(soul));
             GameUi.Button(PlayButton, "Play", "catch falling bits", color, CareRules.CanPlay(soul));
             GameUi.Button(FightButton, "Fight", "win more bits", color, CareRules.CanFight(soul));
+            GameUi.Button(EditButton, "Edit", "change its look", color);
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 namespace Bit.Creature
@@ -61,13 +62,45 @@ namespace Bit.Creature
                 var list = new List<CharacterForm>();
                 foreach (var file in Resources.LoadAll<TextAsset>(Folder))
                 {
-                    var form = Parse(file.name, file.text);
+                    CharacterForm form = null;
+                    try { if (File.Exists(OwnPath(file.name))) form = Parse(file.name, File.ReadAllText(OwnPath(file.name))); }
+                    catch (IOException e) { Debug.LogWarning("[Character] " + e.Message); }
+                    if (form == null || form.Drawings.Length == 0) form = Parse(file.name, file.text);
                     if (form.Drawings.Length > 0) list.Add(form);
                     else Debug.LogError("[Character] No drawings in " + file.name + ".txt");
                 }
                 list.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
                 return all = list.ToArray();
             }
+        }
+
+        // The player's own version of a form, made with the editor inside the game. It is used instead of the original.
+        // It is not part of the soul: the soul only knows the name of the form.
+        public static string OwnPath(string name) => Path.Combine(Application.persistentDataPath, "drawings", name + ".txt");
+
+        // The text the game uses now for a form.
+        public static string TextOf(string name)
+        {
+            if (File.Exists(OwnPath(name)))
+            {
+                string own = File.ReadAllText(OwnPath(name));
+                if (Parse(name, own).Drawings.Length > 0) return own;
+            }
+            return Resources.Load<TextAsset>(Folder + "/" + name).text;
+        }
+
+        public static void SaveOwn(string name, string text)
+        {
+            string path = OwnPath(name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path + ".part", text); // written whole first, so a crash never leaves half a file
+            File.Copy(path + ".part", path, true);
+            File.Delete(path + ".part");
+        }
+
+        public static void DeleteOwn(string name)
+        {
+            if (File.Exists(OwnPath(name))) File.Delete(OwnPath(name));
         }
 
         public static CharacterForm Find(string name)

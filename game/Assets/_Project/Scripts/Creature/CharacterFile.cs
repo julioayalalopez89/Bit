@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using Bit.Creature;
 
-namespace Bit.EditorTools
+namespace Bit.Creature
 {
-    // One .txt file of Resources/Characters, open for changes. It keeps the comments and the order of the file.
+    // The text of one form (a file of Resources/Characters, or the player's own version of it), open for changes.
+    // It keeps the comments and the order. Both drawing editors use it.
     public class CharacterFile
     {
         public const string EditedLine = "; edited by hand"; // tools/characters/make.py does not overwrite a file with this line

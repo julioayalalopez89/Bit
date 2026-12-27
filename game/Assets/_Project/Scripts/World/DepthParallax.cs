@@ -52,6 +52,13 @@ namespace Bit.World
                 InputSystem.DisableDevice(Accelerometer.current);
         }
 
+        // The same, looking at another point from now on.
+        public void SetRestPose(Vector3 position, Quaternion rotation, Vector3 lookAt)
+        {
+            focus = lookAt;
+            SetRestPose(position, rotation);
+        }
+
         public void SetRestPose(Vector3 position, Quaternion rotation)
         {
             restOffset = position - focus;

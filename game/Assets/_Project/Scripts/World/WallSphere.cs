@@ -10,6 +10,24 @@ namespace Bit.World
         public const float Radius = 11f;
         public static readonly Vector3 Middle = new Vector3(0f, 0f, -Radius);
 
+        // Once around the sphere, on the flat wall.
+        public const float Around = 2f * Mathf.PI * Radius;
+
+        // The same place, between half a round to the left and half a round to the right.
+        public static float Wrap(float x) => Mathf.Repeat(x + Around * 0.5f, Around) - Around * 0.5f;
+
+        // How many columns of this size the wall has. The first one is -Columns / 2.
+        public static int Columns(float step) => Mathf.FloorToInt(Around / step);
+
+        public static int WrapColumn(int column, int columns)
+        {
+            int c = (column + columns / 2) % columns;
+            return (c < 0 ? c + columns : c) - columns / 2;
+        }
+
+        // Where the camera has to look to see a place of the flat wall: x = turn, y = up, in degrees.
+        public static Vector2 Angles(Vector3 flat) => new Vector2(flat.x, flat.y) * (Mathf.Rad2Deg / Radius);
+
         // From the flat wall to the world. The shader has a copy of this.
         public static Vector3 Bend(Vector3 flat)
         {

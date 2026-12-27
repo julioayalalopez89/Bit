@@ -15,6 +15,9 @@ namespace Bit.UI
         // False also in the frame the screen changes, so one tap never presses something on both screens.
         public static bool Is(Screens screen) => Current == screen && changedFrame != Time.frameCount && !FormPicker.IsOpen;
 
+        // Playing, fighting or choosing a character: they happen in front, where the world starts.
+        public static bool InGame => Current == Screens.Play || Current == Screens.Fight || FormPicker.IsOpen;
+
         public static void Go(Screens screen)
         {
             Current = screen;

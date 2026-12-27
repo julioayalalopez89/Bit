@@ -73,7 +73,7 @@ namespace Bit.World
 
         GlyphInstance[] Build(int part, float step)
         {
-            int around = Mathf.FloorToInt(2f * Mathf.PI * WallSphere.Radius / step); // columns of the whole sphere
+            int around = WallSphere.Columns(step);
             int from = around * part / Parts - around / 2, to = around * (part + 1) / Parts - around / 2;
             int up = Mathf.FloorToInt(Highest * Mathf.Deg2Rad * WallSphere.Radius / step);
             var all = new System.Collections.Generic.List<GlyphInstance>((to - from) * (up * 2 + 1));

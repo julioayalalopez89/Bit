@@ -337,6 +337,7 @@ namespace Bit.Creature
             var all = (GlyphInstance[])body.Clone();
             taken.Clear();
             Vector3 origin = transform.position;
+            int columns = WallSphere.Columns(step);
             for (int i = 0; i < all.Length; i++)
             {
                 float x = (origin.x + all[i].position.x) / step, y = (origin.y + all[i].position.y) / step;
@@ -358,6 +359,7 @@ namespace Bit.Creature
                     r = nearR;
                 }
                 taken.Add(new Vector2Int(c, r));
+                c = WallSphere.WrapColumn(c, columns); // it can walk all around
                 all[i].position = new Vector3(c * step - origin.x, r * step - origin.y, 0f);
                 all[i].glyph = DataField.DigitAt(c, r);
                 all[i].phase = DataField.PhaseAt(c, r);
@@ -537,6 +539,7 @@ namespace Bit.Creature
             var all = new GlyphInstance[body.Length + flying.Count];
             body.CopyTo(all, 0);
             Vector3 from = transform.InverseTransformPoint(orb.transform.position);
+            from.x = WallSphere.Wrap(from.x); // the short way
             for (int i = 0; i < flying.Count; i++)
             {
                 float u = (Time.time - flying[i]) / flySeconds;

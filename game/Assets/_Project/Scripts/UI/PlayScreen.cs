@@ -73,6 +73,7 @@ namespace Bit.UI
         void End()
         {
             running = false;
+            falling.Clear();
             Draw();
             character.ResetPlace();
             GameScreen.Go(Screens.Home);

@@ -23,8 +23,10 @@ namespace Bit.UI
 
         // Where it is on the wall. It is smaller than on other screens, so it has space to walk.
         const float HomeRoom = 0.7f, WalkSpeed = 1.1f;
+        static readonly Vector2 NearOrb = new Vector2(0.4f, 2f); // a little below it
         Vector2 spot, target;
-        bool placed;
+        float heading = 1f;    // it usually keeps walking the same way
+        bool elsewhere = true; // it was playing, fighting or being chosen, so it starts again in front of the player
 
         // The last change in bits, shown big when it happens or when the player comes back home.
         const float ChangeSeconds = 2.2f;
@@ -37,8 +39,10 @@ namespace Bit.UI
         static Rect FightButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 2, 4);
         static Rect EditButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 3, 4);
 
+        static Rect CenterButton => new Rect(GameUi.Left + GameUi.Width - GameUi.Unit * 3f, ButtonsTop - GameUi.Unit * 2f, GameUi.Unit * 3f, GameUi.Unit * 0.9f);
+
         // True if a press here (screen pixels, y up) belongs to the buttons, not to the camera or the orb.
-        public static bool Covers(Vector2 p) => GameScreen.Current == Screens.Home && Screen.height - p.y >= ButtonsTop;
+        public static bool Covers(Vector2 p) => GameScreen.Current == Screens.Home && (Screen.height - p.y >= ButtonsTop || CenterButton.Contains(new Vector2(p.x, Screen.height - p.y)));
 
         void Awake() => instance = this;
 
@@ -55,25 +59,55 @@ namespace Bit.UI
             return true;
         }
 
-        // A place on the wall, more often to one side than in the middle.
-        Vector2 SomePlace()
+        float Between(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
+
+        // Where it walks now. It can go all around the world; how it feels decides (see CareFeelings.NextGoal).
+        Vector2 NextPlace()
         {
-            float wide = Mathf.Max(0.2f, character.VisibleWidth * 0.5f - character.DrawnSize.x * 0.42f);
-            wide = Mathf.Min(wide, 5f);
-            float side = rng.Next(2) == 0 ? -1f : 1f;
-            return new Vector2(side * wide * Mathf.Lerp(0.45f, 1f, (float)rng.NextDouble()), Mathf.Lerp(-2.4f, 0.8f, (float)rng.NextDouble()));
+            if (rng.NextDouble() < 0.25) heading = -heading;
+            float far = Between(2f, 7f);
+            float x = spot.x + heading * far, y = spot.y + far * Between(-0.4f, 0.4f);
+            switch (CareFeelings.NextGoal(SoulKeeper.Instance.Soul, rng))
+            {
+                case Goal.Orb: Toward(NearOrb, ref x, ref y); break;
+                case Goal.Player: Toward(OrbitCamera.LooksAt + new Vector2(Between(-1f, 1f), Between(-1f, 1f)), ref x, ref y); break;
+                case Goal.Away:
+                    float side = WallSphere.Wrap(spot.x - OrbitCamera.LooksAt.x);
+                    heading = side >= 0f ? 1f : -1f;
+                    x = spot.x + heading * Between(7f, 12f);
+                    break;
+            }
+            return new Vector2(x, Mathf.Clamp(y, -2.6f, 3.2f));
+        }
+
+        // The short way there, or a part of it if it is far. Already there: it keeps exploring.
+        void Toward(Vector2 place, ref float x, ref float y)
+        {
+            Vector2 way = new Vector2(WallSphere.Wrap(place.x - spot.x), place.y - spot.y);
+            if (way.magnitude < 1.5f) return;
+            way = Vector2.ClampMagnitude(way, 12f);
+            heading = way.x >= 0f ? 1f : -1f;
+            x = spot.x + way.x;
+            y = spot.y + way.y;
         }
 
         void Roam()
         {
             character.Room = HomeRoom;
             character.OnTheSpot = true;
-            if (!placed) { spot = target = SomePlace(); placed = true; }
+            if (elsewhere)
+            {
+                elsewhere = false;
+                spot = target = new Vector2(rng.Next(2) == 0 ? -0.8f : 0.8f, -0.6f);
+            }
             if (character.Action == CharacterAction.Walk && !BitTestBar.Active)
             {
                 spot = Vector2.MoveTowards(spot, target, WalkSpeed * Time.deltaTime);
                 if (Mathf.Abs(target.x - spot.x) > 0.05f) character.LooksLeft = target.x < spot.x;
                 if (spot == target) actUntil = 0f; // it has arrived
+                float round = WallSphere.Wrap(spot.x) - spot.x; // it has walked past the back of the world
+                spot.x += round;
+                target.x += round;
             }
             character.Place = spot;
         }
@@ -101,7 +135,7 @@ namespace Bit.UI
             character.LooksLeft = act == Act.TurnAway;
             character.Action = ActionOf(act);
             if (act != Act.Walk) return;
-            target = SomePlace();
+            target = NextPlace();
             actUntil = Time.time + 20f; // until it arrives, see Roam
         }
 
@@ -127,6 +161,7 @@ namespace Bit.UI
         {
             if (character == null) character = VoidSetup.Main;
             var keeper = SoulKeeper.Instance;
+            if (GameScreen.InGame) elsewhere = true;
             if (!GameScreen.Is(Screens.Home) || keeper == null || keeper.Soul == null || character == null) return;
             SeeChange(keeper.Soul.Bits);
             Roam();
@@ -139,7 +174,12 @@ namespace Bit.UI
             }
 
             if (!GameUi.PointerDown(out Vector2 p)) return;
-            if (FeedButton.Contains(p)) Feed();
+            if (CenterButton.Contains(p)) OrbitCamera.Center();
+            else if (FeedButton.Contains(p))
+            {
+                if (!OrbitCamera.SeesCharacter) OrbitCamera.Center(); // so the player sees what it answers
+                Feed();
+            }
             else if (EditButton.Contains(p)) Leave(Screens.Edit);
             else if (PlayButton.Contains(p))
             {
@@ -208,6 +248,8 @@ namespace Bit.UI
             }
 
             if (Time.time < messageUntil) GameUi.Text(new Rect(GameUi.Left, ButtonsTop - u * 0.9f, GameUi.Width, u * 0.8f), message, Color.white, 0.42f);
+            string center = OrbitCamera.SeesCharacter ? "Center" : OrbitCamera.CharacterSide < 0f ? "<  Center" : "Center  >";
+            GameUi.Button(CenterButton, center, null, color, on: !OrbitCamera.SeesCharacter);
             GameUi.Button(FeedButton, "Feed", "offer it food", color);
             GameUi.Button(PlayButton, "Play", "catch falling bits", color);
             GameUi.Button(FightButton, "Fight", "win more bits", color);

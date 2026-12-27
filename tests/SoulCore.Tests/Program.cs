@@ -98,6 +98,20 @@ static class Program
         Check(sad[(int)Act.TurnAway] > fine[(int)Act.TurnAway] * 5 && happy[(int)Act.Jump] > sad[(int)Act.Jump] * 5, "a sad one turns away, a happy one jumps");
         Check(tired[(int)Act.LieDown] > 3000 && tired[(int)Act.Walk] == 0, "a tired one mostly lies down");
         Check(fine.All(c => c > 0) && hungry.All(c => c > 0) && sad.All(c => c > 0) && happy.All(c => c > 0), "it can always do something unexpected");
+        int[] Goals(float energy, float mood)
+        {
+            var one = SoulRules.CreateNew("Bit", t0);
+            one.Needs.Energy = energy;
+            one.Needs.Mood = mood;
+            var chance = new Random(5);
+            var counts = new int[4];
+            for (int i = 0; i < 6000; i++) counts[(int)CareFeelings.NextGoal(one, chance)]++;
+            return counts;
+        }
+        int[] calm = Goals(0.8f, 0.5f), starving = Goals(0.1f, 0.5f), lonely = Goals(0.8f, 0.05f), glad = Goals(0.8f, 1f);
+        Check(calm[(int)Goal.Wander] > 3000 && starving[(int)Goal.Orb] > calm[(int)Goal.Orb] * 4, "a calm one explores, a hungry one looks for the orb");
+        Check(lonely[(int)Goal.Away] > calm[(int)Goal.Away] * 5 && glad[(int)Goal.Player] > calm[(int)Goal.Player] * 2, "a sad one goes away, a happy one comes to the player");
+        Check(calm.All(c => c > 0) && starving.All(c => c > 0) && lonely.All(c => c > 0) && glad.All(c => c > 0), "it can always go somewhere unexpected");
         double Share(int[] acts, Act act)
         {
             var chance = new Random(9);

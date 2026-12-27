@@ -21,6 +21,11 @@ namespace Bit.UI
         float messageUntil, actUntil, refusesUntil;
         readonly System.Random rng = new System.Random();
 
+        // Where it is on the wall. It is smaller than on other screens, so it has space to walk.
+        const float HomeRoom = 0.7f, WalkSpeed = 1.1f;
+        Vector2 spot, target;
+        bool placed;
+
         // The last change in bits, shown big when it happens or when the player comes back home.
         const float ChangeSeconds = 2.2f;
         int seenBits = -1, change;
@@ -50,6 +55,29 @@ namespace Bit.UI
             return true;
         }
 
+        // A place on the wall, more often to one side than in the middle.
+        Vector2 SomePlace()
+        {
+            float wide = Mathf.Max(0.2f, character.VisibleWidth * 0.5f - character.DrawnSize.x * 0.42f);
+            wide = Mathf.Min(wide, 5f);
+            float side = rng.Next(2) == 0 ? -1f : 1f;
+            return new Vector2(side * wide * Mathf.Lerp(0.45f, 1f, (float)rng.NextDouble()), Mathf.Lerp(-2.4f, 0.8f, (float)rng.NextDouble()));
+        }
+
+        void Roam()
+        {
+            character.Room = HomeRoom;
+            character.OnTheSpot = true;
+            if (!placed) { spot = target = SomePlace(); placed = true; }
+            if (character.Action == CharacterAction.Walk && !BitTestBar.Active)
+            {
+                spot = Vector2.MoveTowards(spot, target, WalkSpeed * Time.deltaTime);
+                if (Mathf.Abs(target.x - spot.x) > 0.05f) character.LooksLeft = target.x < spot.x;
+                if (spot == target) actUntil = 0f; // it has arrived
+            }
+            character.Place = spot;
+        }
+
         // It turns its back for a moment. It never says why.
         void Refuse(string text)
         {
@@ -72,6 +100,9 @@ namespace Bit.UI
             if (character == null) return;
             character.LooksLeft = act == Act.TurnAway;
             character.Action = ActionOf(act);
+            if (act != Act.Walk) return;
+            target = SomePlace();
+            actUntil = Time.time + 20f; // until it arrives, see Roam
         }
 
         static CharacterAction ActionOf(Act act)
@@ -98,6 +129,7 @@ namespace Bit.UI
             var keeper = SoulKeeper.Instance;
             if (!GameScreen.Is(Screens.Home) || keeper == null || keeper.Soul == null || character == null) return;
             SeeChange(keeper.Soul.Bits);
+            Roam();
             if (BitTestBar.Active) return; // the test bar chooses the action
 
             if (Time.time >= actUntil)

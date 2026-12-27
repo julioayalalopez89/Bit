@@ -4,8 +4,8 @@ using UnityEngine.InputSystem;
 
 namespace Bit.World
 {
-    // Turns the camera slowly around the center of the void. Drag (mouse or finger) to rotate it by hand;
-    // the slow turn starts again a few seconds after letting go.
+    // Swings the camera slowly from side to side in front of the wall. Drag (mouse or finger) to turn it by hand;
+    // a few seconds after letting go it returns to the slow swing.
     // It never moves the camera itself: it gives DepthParallax the rest pose, so both effects add up.
     // VoidSetup adds it to the Main Camera, so no setup is needed.
     [RequireComponent(typeof(DepthParallax))]
@@ -13,12 +13,15 @@ namespace Bit.World
     {
         [SerializeField] float distance = 11f;
         [Tooltip("Starting height angle in degrees. Positive = looks down.")]
-        [SerializeField] float pitch = 8f;
-        [SerializeField] Vector2 pitchLimits = new Vector2(-50f, 65f);
+        [SerializeField] float pitch = 5f;
+        [SerializeField] Vector2 pitchLimits = new Vector2(-10f, 16f);
 
         [Header("Automatic turn")]
-        [Tooltip("Degrees per second. 0 = off.")]
-        [SerializeField] float autoSpeed = 4f;
+        [Tooltip("Most degrees it can turn to each side. The wall must always fill the screen.")]
+        [SerializeField] float yawLimit = 14f;
+        [Tooltip("Degrees of the slow swing to each side. 0 = off.")]
+        [SerializeField] float swing = 5f;
+        [SerializeField] float swingSeconds = 24f;
         [Tooltip("Seconds without dragging before the automatic turn starts again.")]
         [SerializeField] float autoDelay = 3f;
 
@@ -63,10 +66,11 @@ namespace Bit.World
                 speed *= Mathf.Exp(-friction * dt);
                 sinceDrag += dt;
                 if (sinceDrag >= autoDelay) auto = Mathf.MoveTowards(auto, 1f, dt * 0.5f);
-                if (GameScreen.Current == Screens.Home) yaw += autoSpeed * auto * dt;
+                float side = GameScreen.Current == Screens.Home ? swing * Mathf.Sin(Time.time * 2f * Mathf.PI / Mathf.Max(1f, swingSeconds)) : 0f;
+                yaw = Mathf.Lerp(yaw, side, 1f - Mathf.Exp(-1.5f * auto * dt));
             }
 
-            yaw = Mathf.Repeat(yaw, 360f);
+            yaw = Mathf.Clamp(yaw, -yawLimit, yawLimit);
             pitch = Mathf.Clamp(pitch, pitchLimits.x, pitchLimits.y);
 
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);

@@ -47,6 +47,7 @@ namespace Bit.UI
             theirs.OnTheSpot = mine.OnTheSpot = true;
             mine.LooksLeft = false;
             theirs.Room = mine.Room = 0.6f;
+            Character.SameStep(mine, theirs);
             mine.Action = CharacterAction.Idle;
 
             fight = new Fight(soul.Bits, soul.Needs.Mood, bits, rng);

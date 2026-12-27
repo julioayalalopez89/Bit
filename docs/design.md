@@ -23,7 +23,7 @@ Still open: the offline limit (200 bits for now), how bits are earned offline, w
 - Everything is drawn with the characters `0` and `1` on a dark background.
 - **The world is 3D:** every 0/1 is a glyph placed in 3D space, seen in perspective. Glyphs always face the camera (billboards), so they stay readable while the world rotates.
 - **Depth layers:**
-  - Background: columns of dim green 0s and 1s with light falling down them (digital rain). Farther glyphs are smaller and darker (depth fade).
+  - Background: a wall of dim green 0s and 1s with light falling down its columns (digital rain). The character is made of digits of this wall. Farther glyphs are smaller and darker (depth fade).
   - World structures (floor, objects): medium brightness. **They do not exist at the start.**
   - Bit: the brightest layer. Its body is made of 1s that sometimes flip to 0 (shimmer).
 - **Creature shapes:** each stage is a 2D text mask (`#` = body, space = gap, e.g. eyes), extruded into a few depth layers so it has volume when rotating.

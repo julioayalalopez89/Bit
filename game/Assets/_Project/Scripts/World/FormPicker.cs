@@ -63,7 +63,7 @@ namespace Bit.World
             open = true;
             openedFrame = Time.frameCount;
             index = Mathf.Max(0, System.Array.IndexOf(CharacterForm.All, character.Form));
-            character.Action = CharacterAction.Idle;
+            character.ResetPlace();
             Preview();
         }
 

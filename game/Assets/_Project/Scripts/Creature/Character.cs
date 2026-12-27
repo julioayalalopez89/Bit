@@ -21,7 +21,7 @@ namespace Bit.Creature
         [Tooltip("Most space it fills, in world units: width and height. On a narrow screen it uses less width.")]
         [SerializeField] Vector2 fitSize = new Vector2(7f, 4.4f);
         [Tooltip("Largest distance between pixels, so small drawings don't get huge.")]
-        [SerializeField] float maxPixelStep = 0.45f;
+        [SerializeField] float maxPixelStep = 0.3f;
         [Tooltip("Seconds the pixels take to move into a new drawing or action.")]
         [SerializeField] float morphSeconds = 0.5f;
         [Tooltip("Seconds a new bit takes to fly from the orb.")]
@@ -64,7 +64,6 @@ namespace Bit.Creature
         bool hasHead;            // true = the head moves on its own; false = it is part of the body
         bool flatTail;           // the tail lies flat, so it swings up and down
         GlyphRenderer glyphs;
-        Transform cam;
         Pixel[] pixels;          // from the middle of the body outward
         Pixel[][] frames;        // the pictures of this action, or null when code moves it
         float clock;             // the time used for tails and floating
@@ -107,11 +106,31 @@ namespace Bit.Creature
             }
         }
 
+        // Distance between two bits, which is also the size of the wall's cells.
+        public float Step => step;
+
+        // Two characters in the same wall need the same size: the smaller one of both.
+        public static void SameStep(Character a, Character b) => a.MaxStep = b.MaxStep = Mathf.Min(a.step, b.step);
+
+        float maxStep = float.MaxValue;
+        float MaxStep
+        {
+            set
+            {
+                maxStep = value;
+                Build();
+                StartMorph();
+                shown = Mathf.Min(bits, pixels.Length);
+            }
+        }
+
         // Back to how it is at home.
         public void ResetPlace()
         {
             Place = Vector3.zero;
             LooksLeft = OnTheSpot = false;
+            maxStep = float.MaxValue;
+            room = 0f; // so it is always built again
             Room = 1f;
             Action = CharacterAction.Idle;
         }
@@ -147,7 +166,7 @@ namespace Bit.Creature
             {
                 if (value == null || value == form) return;
                 form = value;
-                glyphs.SetLook(form.Color, hueVariation: 0.02f, fadeNear: 20f, fadeFar: 45f, drift: 0f, flipRate: 0.3f);
+                glyphs.SetLook(form.Color, hueVariation: 0.02f, fadeNear: 20f, fadeFar: 45f, drift: 0f, flipRate: DataField.FlipRate);
                 if (bits > 0) Bits = bits;
             }
         }
@@ -179,7 +198,6 @@ namespace Bit.Creature
 
         void Awake()
         {
-            if (Camera.main != null) cam = Camera.main.transform;
             glyphs = GetComponent<GlyphRenderer>();
             fitWidth = FitWidth();
             Form = CharacterForm.Find("Robot"); // until the player has chosen
@@ -270,10 +288,9 @@ namespace Bit.Creature
                 StartMorph();
             }
 
-            if (cam != null) transform.rotation = Quaternion.Euler(0f, cam.eulerAngles.y, 0f);
             transform.position = home + transform.rotation * Place;
             flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 3f);
-            glyphs.Intensity = 1f + flash;
+            glyphs.Intensity = 1.25f + flash; // clearly brighter than the wall
 
             float time = Time.time - actionStart;
             float turnTo = LooksLeft ? -1f : 1f, walkX = 0f;
@@ -309,24 +326,50 @@ namespace Bit.Creature
                 if (asleep) now[i].brightness *= 0.6f;
             }
             current = now;
-            RainThrough(now);
+            now = IntoTheWall(now);
             if (!wild) TouchTheRain(time);
             if (action == CharacterAction.Call) now = WithSound(now, time);
             glyphs.SetGlyphs(flying.Count > 0 ? WithFlyingBits(now) : now);
         }
 
-        // The rain of the background also falls through the body, each column of bits at its own moment and speed.
-        void RainThrough(GlyphInstance[] body)
+        // The character is made of the wall behind it: every bit goes to the nearest cell of the wall and shows the digit
+        // that is there, so it looks like the wall lights up. Two bits never share a cell if there is a free one near.
+        GlyphInstance[] IntoTheWall(GlyphInstance[] body)
         {
-            float high = Mathf.Max(DrawnSize.y, step) * 2.2f; // more than the body, so there is a pause between drops
-            for (int i = 0; i < body.Length; i++)
+            var all = (GlyphInstance[])body.Clone();
+            taken.Clear();
+            Vector3 origin = transform.position;
+            for (int i = 0; i < all.Length; i++)
             {
-                int column = Mathf.RoundToInt(body[i].position.x / step);
-                float own = Mathf.Repeat(column * 0.618034f, 1f);
-                float seconds = 2.2f + 1.8f * Mathf.Repeat(column * 0.754878f, 1f);
-                body[i].fall = 3f + Mathf.Repeat(body[i].position.y / high + own + Time.time / seconds, 1f);
+                float x = (origin.x + all[i].position.x) / step, y = (origin.y + all[i].position.y) / step;
+                int c = Mathf.RoundToInt(x), r = Mathf.RoundToInt(y);
+                if (taken.Contains(new Vector2Int(c, r)))
+                {
+                    int nearC = c, nearR = r;
+                    float best = float.MaxValue;
+                    for (int dr = -2; dr <= 2; dr++)
+                        for (int dc = -2; dc <= 2; dc++)
+                        {
+                            float far = (c + dc - x) * (c + dc - x) + (r + dr - y) * (r + dr - y);
+                            if (far >= best || taken.Contains(new Vector2Int(c + dc, r + dr))) continue;
+                            best = far;
+                            nearC = c + dc;
+                            nearR = r + dr;
+                        }
+                    c = nearC;
+                    r = nearR;
+                }
+                taken.Add(new Vector2Int(c, r));
+                all[i].position = new Vector3(c * step - origin.x, r * step - origin.y, 0f);
+                all[i].glyph = DataField.DigitAt(c, r);
+                all[i].phase = DataField.PhaseAt(c, r);
+                all[i].flicker = DataField.SpeedAt(c);
+                all[i].fall = 3f + DataField.LightAt(c, r, step); // the light of the wall also goes through it
             }
+            return all;
         }
+
+        readonly HashSet<Vector2Int> taken = new HashSet<Vector2Int>();
 
         static readonly int CenterId = Shader.PropertyToID("_BitCenter"), TintId = Shader.PropertyToID("_BitTint");
         float waveStart = -100f;
@@ -517,6 +560,9 @@ namespace Bit.Creature
             int cols = 0;
             foreach (string row in rows) cols = Mathf.Max(cols, row.Length);
             step = Mathf.Min(maxPixelStep * Mathf.Sqrt(room), fitWidth / cols, fitSize.y * room / rows.Length);
+            step = Mathf.Min(step, maxStep);
+            // Only some sizes, so the wall is not built again for every small change.
+            step = maxPixelStep * Mathf.Pow(0.93f, Mathf.Ceil(Mathf.Log(step / maxPixelStep, 0.93f) - 0.001f));
             DrawnSize = new Vector2(cols, rows.Length) * step;
 
             int legTop = int.MaxValue;

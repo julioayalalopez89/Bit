@@ -107,9 +107,9 @@ Shader "Bit/Glyph"
                 // Rain: a light falls down the column (flicker = speed) and leaves a trail that fades above it.
                 float behind = frac(v.data1.w + t * flicker);
                 float rain = step(0.5, v.data1.w) * step(v.data1.w, 2.5);
-                float head = exp(-behind * 60.0);
+                float head = exp(-behind * 90.0);
                 tint = lerp(tint, tint + head * float3(0.55, 0.55, 0.55), rain);
-                brightness *= lerp(1.0, 0.05 + exp(-behind * 5.0), rain);
+                brightness *= lerp(1.0, 0.13 + exp(-behind * 6.0), rain);
 
                 // The rain around the character takes its color, and is darker right behind it so it stays easy to see.
                 // When it jumps or calls, a wave of its light runs through the rain.
@@ -117,11 +117,11 @@ Shader "Bit/Glyph"
                 float away = acos(clamp(dot(normalize(center - eye), normalize(_BitCenter.xyz - eye)), -1.0, 1.0));
                 float near = exp(-away * away * 7.0) * _BitTint.w * rain;
                 float age = _BitCenter.w;
-                float ring = (away - age * 0.75) * 9.0;
+                float ring = (away - age * 0.75) * 12.0;
                 float wave1 = exp(-ring * ring) * saturate(1.0 - age / 1.4) * _BitTint.w * rain;
                 tint = lerp(tint, _BitTint.rgb, saturate(near * 0.6 + wave1));
                 brightness *= 1.0 - 0.45 * exp(-away * away * 30.0) * _BitTint.w * rain;
-                brightness += wave1 * 0.7;
+                brightness += wave1 * 0.2;
 
                 // The same rain falls through a body: a green light goes down each of its columns.
                 float through = step(2.5, v.data1.w) * exp(-(v.data1.w - 3.0) * 9.0);

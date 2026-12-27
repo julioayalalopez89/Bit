@@ -49,7 +49,7 @@ namespace Bit.UI
             nextFall = Time.time + 0.8f;
             caught = won = 0;
             x = 0f;
-            character.Room = 0.42f;
+            character.Room = 0.5f;
             character.OnTheSpot = true;
         }
 

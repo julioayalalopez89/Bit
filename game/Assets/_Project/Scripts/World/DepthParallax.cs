@@ -13,7 +13,7 @@ namespace Bit.World
         [Tooltip("Point the camera keeps looking at (Bit's spot).")]
         [SerializeField] Vector3 focus = Vector3.zero;
         [Tooltip("Max swing in degrees: x = left/right, y = up/down.")]
-        [SerializeField] Vector2 maxAngle = new Vector2(20f, 12f);
+        [SerializeField] Vector2 maxAngle = new Vector2(8f, 6f);
         [Tooltip("Higher = follows faster. Lower = softer, floatier.")]
         [SerializeField] float smoothing = 4f;
 

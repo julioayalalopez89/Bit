@@ -9,9 +9,9 @@ namespace Bit.World
     // Anything already placed in the scene by hand is kept and not created again.
     public static class VoidSetup
     {
-        // Both are on the axis the camera turns around, so the orb never passes in front of the character.
+        // The character lives in the wall (z = 0). The orb floats in front of it, to one side.
         static readonly Vector3 CharacterPosition = new Vector3(0f, -0.8f, 0f);
-        static readonly Vector3 OrbPosition = new Vector3(0f, 3.9f, 0f);
+        static readonly Vector3 OrbPosition = new Vector3(1.3f, 3.7f, -1f);
 
         // The player's character. In a fight there is another one.
         public static Character Main { get; private set; }

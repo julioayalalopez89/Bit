@@ -61,7 +61,7 @@ Shader "Bit/Glyph"
             {
                 float4 positionOS : POSITION;  // glyph center (same for all 4 corners)
                 float4 data0 : TEXCOORD0;      // corner.x, corner.y, size, glyph (0/1)
-                float4 data1 : TEXCOORD1;      // brightness, phase, flicker, fall (0 = normal, 1..2 = place in a rain column, 3..4 = rain passing through a body)
+                float4 data1 : TEXCOORD1;      // brightness, phase, flicker, fall (0 = normal, 1..2 = place in a rain column, 3..4 = rain passing through a body, 5..6 = the glyph itself falls)
             };
 
             struct Varyings
@@ -90,6 +90,13 @@ Shader "Bit/Glyph"
                     sin(t * 0.13 + p),
                     sin(t * 0.11 + p * 1.7),
                     cos(t * 0.09 + p * 2.3));
+
+                // Big digits far behind the wall fall from 1.8 times their distance above to the same below (DataField.FarHeight).
+                float falls = step(4.5, v.data1.w);
+                float place = frac(v.data1.w + t * flicker);
+                local.y += falls * (1.0 - 2.0 * place) * 1.8 * length(v.positionOS.xz);
+                brightness *= lerp(1.0, saturate((1.0 - abs(1.0 - 2.0 * place)) * 8.0), falls); // so nothing appears suddenly
+
                 float3 center = TransformObjectToWorld(local);
 
                 // Bends the flat wall into a sphere around the camera. The same as WallSphere.Bend.

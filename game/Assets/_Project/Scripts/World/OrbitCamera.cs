@@ -57,7 +57,9 @@ namespace Bit.World
         // Degrees from the middle of the view to the character. Below 0 = it is to the left.
         public static float CharacterSide => instance == null ? 0f : Mathf.DeltaAngle(instance.yaw, instance.seen.x);
 
+        // False also when it is on the screen but in the dark.
         public static bool SeesCharacter => instance == null ||
+            (VoidSetup.Main == null || DataField.LightOn(instance.cam, WallSphere.Bend(VoidSetup.Main.transform.position)) > 0.2f) &&
             Mathf.Abs(CharacterSide) < instance.HalfWidth && Mathf.Abs(instance.pitch + instance.seen.y) < instance.cam.fieldOfView * 0.4f;
 
         // The place on the flat wall that the player looks at.

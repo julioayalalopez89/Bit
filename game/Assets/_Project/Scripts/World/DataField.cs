@@ -14,6 +14,8 @@ namespace Bit.World
         const float RoundHeight = 24f;      // the light starts again at the top after this height
         const int Parts = 16;
         const int PartsPerFrame = 3;
+        const int FarLanes = 40;
+        const float FarHeight = 1.8f;       // times the distance. The same number is in Glyph.shader
         const float Highest = 75f;          // degrees up and down. The camera never sees more
 
         [Header("Wall")]
@@ -58,7 +60,8 @@ namespace Bit.World
             {
                 var far = new GameObject("Far digits", typeof(GlyphRenderer)).GetComponent<GlyphRenderer>();
                 far.transform.SetParent(transform, false);
-                far.SetLook(wallColor, hueVariation: 0.03f, fadeNear: 14f, fadeFar: 42f, drift: 0.5f, flipRate: 0.12f);
+                far.transform.position = WallSphere.Middle;
+                far.SetLook(wallColor, hueVariation: 0.03f, fadeNear: 14f, fadeFar: 42f, drift: 0f, flipRate: 0.12f);
                 far.SetGlyphs(BuildFar());
             }
 
@@ -127,38 +130,45 @@ namespace Bit.World
             return all.ToArray();
         }
 
-        // Random places all around, some near and some far, never one over another. They move less than the wall when the
-        // camera swings (DepthParallax), so the world looks deep.
+        // They fall in lanes all around, each lane at its own distance. They fall as fast as the light on the wall, so the
+        // farther ones look slower. The shader moves them (GlyphInstance.fall), from FarHeight above to FarHeight below.
+        // They also move less than the wall when the camera swings (DepthParallax), so the world looks deep.
         GlyphInstance[] BuildFar()
         {
-            var all = new System.Collections.Generic.List<GlyphInstance>(farDigits);
-            for (int i = 0; i < farDigits * 12 && all.Count < farDigits; i++)
+            int perLane = Mathf.CeilToInt(farDigits / (float)FarLanes);
+            var all = new GlyphInstance[FarLanes * perLane];
+            for (int lane = 0; lane < FarLanes; lane++)
             {
-                float turn = Chance(i, 201) * 2f * Mathf.PI, high = Mathf.Lerp(-0.9f, 0.9f, Chance(i, 202));
-                float flat = Mathf.Sqrt(1f - high * high);
-                float distance = Mathf.Lerp(farDistance.x, farDistance.y, Chance(i, 203));
-                float size = Mathf.Lerp(farSize.x, farSize.y, Chance(i, 204) * Chance(i, 205)); // more small ones than big ones
-                Vector3 place = new Vector3(Mathf.Sin(turn) * flat, high, Mathf.Cos(turn) * flat) * distance;
-
-                bool free = true;
-                foreach (var other in all)
+                float turn = (lane + 0.5f * Chance(lane, 201)) * 2f * Mathf.PI / FarLanes;
+                float distance = Mathf.Lerp(farDistance.x, farDistance.y, Chance(lane, 203));
+                float speed = RoundHeight * SpeedAt(lane);
+                for (int i = 0; i < perLane; i++)
                 {
-                    Vector3 there = other.position - WallSphere.Middle;
-                    float room = (size / distance + other.size / there.magnitude) * 0.6f * Mathf.Rad2Deg;
-                    if (Vector3.Angle(place, there) < room) { free = false; break; }
+                    int n = lane * perLane + i;
+                    all[n] = new GlyphInstance
+                    {
+                        position = new Vector3(Mathf.Sin(turn), 0f, Mathf.Cos(turn)) * distance,
+                        size = Mathf.Lerp(farSize.x, farSize.y, Chance(n, 204) * Chance(n, 205)), // more small ones than big ones
+                        glyph = Chance(n, 206) < 0.5f ? 0 : 1,
+                        brightness = farLight * Mathf.Lerp(0.6f, 1f, Chance(n, 207)),
+                        phase = Chance(n, 208),
+                        flicker = speed / (2f * FarHeight * distance),
+                        fall = 5f + Mathf.Repeat((i + 0.6f * Chance(n, 209)) / perLane + Chance(lane, 210), 0.9999f),
+                    };
                 }
-                if (!free) continue;
-                all.Add(new GlyphInstance
-                {
-                    position = WallSphere.Middle + place,
-                    size = size,
-                    glyph = Chance(i, 206) < 0.5f ? 0 : 1,
-                    brightness = farLight * Mathf.Lerp(0.6f, 1f, Chance(i, 207)),
-                    phase = Chance(i, 208),
-                    flicker = Chance(i, 209) * 0.3f,
-                });
             }
-            return all.ToArray();
+            return all;
+        }
+
+        // How much of the flashlight's light a place gets, 0..1. The same as in Glyph.shader.
+        public static float LightOn(Camera cam, Vector3 place)
+        {
+            Vector4 beam = Shader.GetGlobalVector(BeamId);
+            if (beam.y <= 0f) return 1f;
+            Vector3 p = cam.WorldToViewportPoint(place);
+            if (p.z <= 0f) return 0f;
+            Vector2 fromMiddle = new Vector2((p.x * 2f - 1f) * cam.aspect, p.y * 2f - 1f) / Mathf.Min(1f, cam.aspect);
+            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(beam.x, beam.y, fromMiddle.magnitude));
         }
 
         // What each cell of the wall shows. The character asks for the cells it lights up.

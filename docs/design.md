@@ -27,7 +27,7 @@ Still open: the offline limit (200 bits for now), how bits are earned offline, w
   - World structures (floor, objects): medium brightness. **They do not exist at the start.**
   - Bit: the brightest layer. Its body is made of 1s that sometimes flip to 0 (shimmer).
 - **Creature shapes:** each stage is a 2D text mask (`#` = body, space = gap, e.g. eyes), extruded into a few depth layers so it has volume when rotating.
-- **Speech:** bright text under the creature (`> ball red`).
+- **Speech:** letters made of small 0s and 1s above the creature, in its color.
 - **Palette (v1):** background #020503, dim #1D4A2C, medium #3F8F5A, bright #9DFFBD.
 
 ### Camera and rotations

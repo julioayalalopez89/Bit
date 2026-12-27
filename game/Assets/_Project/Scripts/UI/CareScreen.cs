@@ -17,8 +17,8 @@ namespace Bit.UI
         static CareScreen instance;
 
         Character character;
-        string message;
-        float messageUntil, actUntil, refusesUntil;
+        Speech speech;
+        float actUntil, refusesUntil;
         readonly System.Random rng = new System.Random();
 
         // Where it is on the wall. It is smaller than on other screens, so it has space to walk.
@@ -44,7 +44,11 @@ namespace Bit.UI
         // True if a press here (screen pixels, y up) belongs to the buttons, not to the camera or the orb.
         public static bool Covers(Vector2 p) => GameScreen.Current == Screens.Home && (Screen.height - p.y >= ButtonsTop || CenterButton.Contains(new Vector2(p.x, Screen.height - p.y)));
 
-        void Awake() => instance = this;
+        void Awake()
+        {
+            instance = this;
+            speech = Speech.Create(transform);
+        }
 
         // The orb feeds the character too. Returns false if it did not eat.
         public static bool FeedFromOrb() => instance != null && GameScreen.Is(Screens.Home) && instance.Feed();
@@ -55,7 +59,7 @@ namespace Bit.UI
             if (keeper == null || keeper.Soul == null) return false;
             if (!keeper.Feed(out int bits)) { Refuse("It doesn't want to eat"); return false; }
             Do(Act.Jump, 1.6f);
-            Say(bits > 0 ? "Yum!  +1 bit" : "Yum!  It already has the most bits it can get offline");
+            Say(bits > 0 ? "Yum!  +1 bit" : "Yum!  No more bits offline");
             return true;
         }
 
@@ -153,8 +157,7 @@ namespace Bit.UI
 
         void Say(string text)
         {
-            message = text;
-            messageUntil = Time.time + 2.5f;
+            if (character != null) speech.Say(character, text, 3f);
         }
 
         void Update()
@@ -174,12 +177,9 @@ namespace Bit.UI
             }
 
             if (!GameUi.PointerDown(out Vector2 p)) return;
-            if (CenterButton.Contains(p)) OrbitCamera.Center();
-            else if (FeedButton.Contains(p))
-            {
-                if (!OrbitCamera.SeesCharacter) OrbitCamera.Center(); // so the player sees what it answers
-                Feed();
-            }
+            bool asks = FeedButton.Contains(p) || PlayButton.Contains(p) || FightButton.Contains(p);
+            if (CenterButton.Contains(p) || asks && !OrbitCamera.SeesCharacter) OrbitCamera.Center(); // so the player sees what it answers
+            if (FeedButton.Contains(p)) Feed();
             else if (EditButton.Contains(p)) Leave(Screens.Edit);
             else if (PlayButton.Contains(p))
             {
@@ -236,7 +236,7 @@ namespace Bit.UI
             float age = Time.time - changeStart;
             int shown = soul.Bits - Mathf.RoundToInt(change * (1f - Mathf.Clamp01(age / 0.8f)));
             Color counter = age < ChangeSeconds && change != 0 ? change > 0 ? EnergyColor : LostColor : color;
-            DrawChange(u);
+            if (!speech.Speaking) DrawChange(u); // the words are there, and they say it too
             GameUi.Text(new Rect(GameUi.Left, y, GameUi.Width * 0.75f, u * 0.7f),
                 character.Form.Name + "   " + shown + " / " + Mathf.Max(soul.Bits, keeper.OfflineBitLimit) + " bits", counter, 0.5f, TextAnchor.MiddleLeft);
             y += u * 0.75f;
@@ -247,7 +247,6 @@ namespace Bit.UI
                 return;
             }
 
-            if (Time.time < messageUntil) GameUi.Text(new Rect(GameUi.Left, ButtonsTop - u * 0.9f, GameUi.Width, u * 0.8f), message, Color.white, 0.42f);
             string center = OrbitCamera.SeesCharacter ? "Center" : OrbitCamera.CharacterSide < 0f ? "<  Center" : "Center  >";
             GameUi.Button(CenterButton, center, null, color, on: !OrbitCamera.SeesCharacter);
             GameUi.Button(FeedButton, "Feed", "offer it food", color);

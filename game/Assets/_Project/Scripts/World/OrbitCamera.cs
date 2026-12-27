@@ -54,6 +54,9 @@ namespace Bit.World
             instance.speed = Vector2.zero;
         }
 
+        // True while it turns to the character.
+        public static bool Centering => instance != null && instance.centering;
+
         // Degrees from the middle of the view to the character. Below 0 = it is to the left.
         public static float CharacterSide => instance == null ? 0f : Mathf.DeltaAngle(instance.yaw, instance.seen.x);
 

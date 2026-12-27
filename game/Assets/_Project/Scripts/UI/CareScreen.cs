@@ -57,7 +57,7 @@ namespace Bit.UI
         {
             var keeper = SoulKeeper.Instance;
             if (keeper == null || keeper.Soul == null) return false;
-            if (!keeper.Feed(out int bits)) { Refuse("It doesn't want to eat"); return false; }
+            if (!keeper.Feed(out int bits)) { Refuse("I won't eat"); return false; }
             Do(Act.Jump, 1.6f);
             Say(bits > 0 ? "Yum!  +1 bit" : "Yum!  No more bits offline");
             return true;
@@ -184,12 +184,12 @@ namespace Bit.UI
             else if (PlayButton.Contains(p))
             {
                 if (Agrees(CareRules.CanPlay(keeper.Soul)) && keeper.StartPlay()) Leave(Screens.Play);
-                else Refuse("It doesn't want to play now");
+                else Refuse("I won't play");
             }
             else if (FightButton.Contains(p))
             {
                 if (Agrees(CareRules.CanFight(keeper.Soul)) && keeper.StartFight()) Leave(Screens.Fight);
-                else Refuse("It doesn't want to fight now");
+                else Refuse("I won't fight");
             }
         }
 

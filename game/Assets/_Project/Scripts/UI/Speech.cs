@@ -5,20 +5,25 @@ using UnityEngine;
 
 namespace Bit.UI
 {
-    // The words of a character at home: letters made of small 0s and 1s, above its head and in its color.
-    // They stay on the screen when the character is outside of it, and the dark borders do not cover them.
+    // The words of a character at home. The background says them: digits of the wall light up and form the letters, in the
+    // same cells and with the same digits, like the character itself (see Character.IntoTheWall).
+    // They light up from top to bottom, like the rain, and the dark borders do not cover them.
     public class Speech : MonoBehaviour
     {
-        const float Distance = 9f;     // from the camera, so they are in front of the character
-        const float Narrow = 0.76f;    // a digit is taller than wide, so the columns are closer than the rows
-        const float FadeSeconds = 0.25f;
+        static readonly Color Light = new Color(0.4f, 1f, 0.6f); // the green of the wall, but bright
+        const float RowSeconds = 0.025f, FadeSeconds = 0.2f;
+        const int MostColumns = 62; // in a wide window
+        const float JumpSpace = 1f;  // so it does not jump into its words
 
         GlyphRenderer glyphs;
         Character who;
         string text;
         float start, end = -1f;
-        Vector2 size;                  // of all the words, in world units
-        Vector2Int builtFor;           // the screen size
+        float builtFor;        // the character's step
+        Vector2Int builtScreen;
+        float cell;            // the distance between two digits
+        int top;               // the highest row
+        readonly List<Vector2Int> cells = new List<Vector2Int>();
 
         public bool Speaking => Time.time < end;
 
@@ -27,7 +32,9 @@ namespace Bit.UI
             var made = new GameObject("Speech", typeof(GlyphRenderer), typeof(Speech)).GetComponent<Speech>();
             made.transform.SetParent(parent, false);
             made.glyphs = made.GetComponent<GlyphRenderer>();
+            made.glyphs.OnSphere = true;
             made.glyphs.LeastLight = 1f; // the player has to read it
+            made.glyphs.SetLook(Light, hueVariation: 0f, fadeNear: 20f, fadeFar: 45f, drift: 0f, flipRate: DataField.FlipRate);
             made.glyphs.enabled = false;
             return made;
         }
@@ -38,62 +45,91 @@ namespace Bit.UI
             text = words;
             start = Time.time;
             end = start + seconds;
-            builtFor = Vector2Int.zero;
+            builtFor = 0f;
         }
 
         void LateUpdate()
         {
             var cam = Camera.main;
-            bool shown = Speaking && who != null && cam != null && GameScreen.Current == Screens.Home && !FormPicker.IsOpen && !BitTestBar.Active;
+            bool shown = Speaking && who != null && who.Step > 0f && cam != null && GameScreen.Current == Screens.Home && !FormPicker.IsOpen && !BitTestBar.Active;
             glyphs.enabled = shown;
             if (!shown) return;
 
-            float high = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * Distance; // half of what the camera sees there
-            float wide = high * cam.aspect;
             var screen = new Vector2Int(Screen.width, Screen.height);
-            if (builtFor != screen)
+            if (builtFor != who.Step || builtScreen != screen) // the wall changes its cells when the character grows
             {
-                builtFor = screen;
-                Build(high * 2f, wide * 2f);
+                builtFor = who.Step;
+                builtScreen = screen;
+                Place(cam);
             }
-            glyphs.Intensity = Mathf.Clamp01(Mathf.Min(Time.time - start, end - Time.time) / FadeSeconds);
 
-            // Above its head. If there is no space for that, as near as the screen allows.
-            Vector3 head = who.transform.position + Vector3.up * (who.DrawnSize.y * 0.5f);
-            Vector3 p = cam.transform.InverseTransformPoint(WallSphere.Bend(head));
-            p = p.z > 0.5f ? p * (Distance / p.z) : new Vector3(Mathf.Sign(p.x) * wide, 0f, Distance); // behind the camera
-            float pixel = high * 2f / Screen.height, u = GameUi.Unit;
-            float top = high - (GameUi.Top + u) * pixel, bottom = high - (GameUi.Bottom - u * 3.8f) * pixel; // between the counter and the buttons
-            p.x = Mathf.Clamp(p.x, size.x * 0.5f - wide * 0.94f, wide * 0.94f - size.x * 0.5f);
-            p.y = Mathf.Clamp(p.y + u * 0.3f * pixel + size.y * 0.5f, bottom + size.y * 0.5f, top - size.y * 0.5f);
-            transform.SetPositionAndRotation(cam.transform.TransformPoint(p), cam.transform.rotation);
+            var now = new GlyphInstance[cells.Count];
+            int columns = WallSphere.Columns(cell);
+            for (int i = 0; i < now.Length; i++)
+            {
+                int r = cells[i].y, c = WallSphere.WrapColumn(cells[i].x, columns);
+                float lit = Mathf.Min(Time.time - start - (top - r) * RowSeconds, end - Time.time) / FadeSeconds;
+                now[i] = new GlyphInstance
+                {
+                    position = new Vector3(c * cell, r * cell, 0f),
+                    size = cell * 1.15f * Mathf.Cos(r * cell / WallSphere.Radius),
+                    glyph = DataField.DigitAt(c, r),
+                    brightness = 1.5f * Mathf.Clamp01(lit),
+                    phase = DataField.PhaseAt(c, r),
+                    flicker = DataField.SpeedAt(c),
+                    fall = 3f + DataField.LightAt(c, r, cell),
+                };
+            }
+            glyphs.SetGlyphs(now);
         }
 
-        void Build(float high, float wide)
+        // Chooses the digits of the wall that form the words: above the character, or below it if it jumps or there is more space.
+        void Place(Camera cam)
         {
-            var lines = BitFont.Lines(text, wide > high ? 115 : 74);
-            int columns = 1;
-            foreach (string line in lines) columns = Mathf.Max(columns, BitFont.Width(line));
-            float step = Mathf.Min(high * 0.0105f, wide * 0.92f / (columns * Narrow));
-            int rows = lines.Count * BitFont.LineRows - (BitFont.LineRows - BitFont.Rows);
-            size = new Vector2(columns * Narrow, rows) * step;
+            // What the player sees of the flat wall, or will see when the camera has turned.
+            Vector2 body = who.transform.position;
+            Vector2 view = OrbitCamera.Centering ? body : (Vector2)WallSphere.Hit(cam.ViewportPointToRay(new Vector3(0.5f, 0.5f)));
+            float half = who.VisibleWidth * 0.5f, u = GameUi.Unit;
+            float highest = view.y + UpAt(cam, GameUi.Top + u), lowest = view.y + UpAt(cam, GameUi.Bottom - u * 3.7f); // between the counter and the buttons
 
-            var bits = new List<GlyphInstance>();
+            float bodyHalf = who.DrawnSize.y * 0.5f;
+            bool jumps = who.Action == CharacterAction.Jump;
+            float above = highest - body.y - bodyHalf - (jumps ? JumpSpace : 0f), below = body.y - bodyHalf - lowest;
+
+            // The camera moves a little while they are read, so they do not use the whole width.
+            // A character of a few bits has a wall of big digits. If the words do not fit then, they use half cells.
+            cell = who.Step;
+            List<string> lines = null;
+            int width = 0, rows = 0;
+            for (int part = 1; part <= 2; part++)
+            {
+                cell = who.Step / part;
+                int most = Mathf.FloorToInt(half * 2f / cell) - 4 * part;
+                lines = BitFont.Lines(text, Mathf.Min(most, MostColumns));
+                rows = lines.Count * BitFont.LineRows - (BitFont.LineRows - BitFont.Rows);
+                width = 0;
+                foreach (string line in lines) width = Mathf.Max(width, BitFont.Width(line));
+                if (width <= most && (rows + 2) * cell <= Mathf.Max(above, below)) break;
+            }
+
+            float high = rows * cell, gap = cell * 2f;
+            bool under = below >= high + gap && (jumps || above < high + gap);
+            float y = under ? body.y - bodyHalf - gap : highest - above + gap + high; // the top of the words
+            y = Mathf.Clamp(y, lowest + high, highest);
+            float side = Mathf.Max(0f, half - (width * 0.5f + 2f) * cell);
+            float x = view.x + Mathf.Clamp(WallSphere.Wrap(body.x - view.x), -side, side);
+
+            top = Mathf.FloorToInt(y / cell);
+            cells.Clear();
             for (int i = 0; i < lines.Count; i++)
             {
-                float left = -(BitFont.Width(lines[i]) - 1) * 0.5f, top = (rows - 1) * 0.5f - i * BitFont.LineRows;
-                BitFont.Draw(lines[i], (x, y) => bits.Add(new GlyphInstance
-                {
-                    position = new Vector3((left + x) * Narrow, top - y, 0f) * step,
-                    size = step * 1.15f,
-                    glyph = Random.Range(0, 2),
-                    brightness = 1.8f,
-                    phase = Random.value,
-                    flicker = Random.value,
-                }));
+                int left = Mathf.RoundToInt(x / cell - (BitFont.Width(lines[i]) - 1) * 0.5f), first = top - i * BitFont.LineRows;
+                BitFont.Draw(lines[i], (column, row) => cells.Add(new Vector2Int(left + column, first - row)));
             }
-            glyphs.SetLook(Color.Lerp(GameUi.ColorOf(who.Form), Color.white, 0.35f), hueVariation: 0.02f, fadeNear: 20f, fadeFar: 45f, drift: 0f, flipRate: DataField.FlipRate);
-            glyphs.SetGlyphs(bits.ToArray());
         }
+
+        // How far above the middle of the view a height of the screen is on the wall (pixels, y down).
+        static float UpAt(Camera cam, float y) =>
+            WallSphere.Radius * Mathf.Atan((1f - 2f * y / Screen.height) * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
     }
 }

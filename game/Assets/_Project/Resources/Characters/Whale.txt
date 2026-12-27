@@ -27,7 +27,7 @@ tt   ####hh
 == 55 bits
           nn
           nn
-
+.
  t     ####hh
 ttt   #####hhh
   t########hhh
@@ -50,7 +50,7 @@ ttt    ######hhhh
              nnnn
                n
                n
-
+.
            ####hhh
 tt      #######hhhh
 ttt     #######hhhhh
@@ -83,7 +83,7 @@ ttt      #########hhhhh
                      nn
                       n
                       n
-
+.
                   ####h
  t             #######hhhh
  ttt         #########hhhhh
@@ -104,7 +104,7 @@ ttttt      ###########hhhhhh
                         n
                         n
                         n
-
+.
                    #####hh
 tt              ########hhhhh
  ttt          ##########hhhhhh
@@ -128,7 +128,7 @@ ttttt       ############hhhhhhh
                              n
                              n
                              n
-
+.
                        ######hhh
  tt                ##########hhhhhh
   ttt            ############hhhhhh
@@ -155,7 +155,7 @@ ttttttt        ##############hhhhhhhh
                                  n
                                  n
                                  n
-
+.
                           #######hhh
   t                    ##########hhhhhh
   ttt               #############hhhhhhh

@@ -29,6 +29,8 @@ A Tamagotchi-style AI that learns only from what the player teaches it. It lives
 | The offline game is a Tamagotchi loop: food gives energy and 1 bit, playing and fighting spend energy and give more bits. Energy lasts about 8 hours; after an absence it is hungry, never empty. Rules in `Soul/CareRules.cs`, using the `needs` that `soul.json` already had, so the format does not change | Julio asked for feed, play and fight, offline first (2026-12-26) |
 | Fights are turn-based: Strike beats Smash, Smash beats Guard, Guard beats Strike. The opponent shows its plan, true 60% of the time (reading it wins about 9 of 10 fights, random moves about half). Wild opponents have about the same bits. Losing costs no bits. Rules in `Battle/Battle.cs`, without UnityEngine | Works with one finger, simple for a solo dev, and an online server can reuse the same rules. "Losing costs nothing" is Claude's proposal |
 | Tapping the orb now feeds the character instead of giving free bits | Free bits would make feeding, playing and fighting pointless |
+| Drawings are edited by hand in Unity with **Bit > Drawing Editor** (`Scripts/Editor/`): every form, size and action, bit by bit. Actions are still moved by code until "Make pictures" turns one into pictures for that size (`== Name @Walk` in the form's .txt, `.` = empty cell); from then on the game plays those. `tools/characters/make.py` does not overwrite a file edited by hand | Julio wants to edit all the bits of each animation picture (2026-12-27) |
+| A change in bits shows as a big "+5 bits" or "-5 bits" at home and the counter runs to the new number | Julio did not notice the bits he had won |
 | Offline limit: 200 bits for now (`offlineBitLimit` on SoulKeeper). A soul that already has more keeps them | Proposed by Claude, Julio has not confirmed the number; it leaves the drawings from 200 to 500 bits for the online world |
 | The orb floats above the character, on the axis the camera turns around | Beside it, it passed in front of the character as the camera turned |
 | The main idea is the character's development through its number of bits. Offline first, with a bit limit; past it, players enter a bigger online world on the web, meet and fight to win more bits; later the characters evolve into 3D, maybe as another game | Julio's vision (2026-12-26); the limit gives players a reason to go online. Details and open points in `design.md` |
@@ -80,6 +82,7 @@ dotnet run                                 → expect "44 passed, 0 failed"
 ## Pending / open questions
 - Julio's list says 10 aquatic animals but names 9: which is the tenth?
 - Can the player change the form later? For now it is chosen once; only the test bar can choose again
+- Should losing a fight take bits away? Now it costs none; 1 to 3 was suggested
 - Is 200 the right offline limit? Are the prices and prizes in `CareRules.cs` right?
 - If the first build after a fresh clone shows only the buttons and an error about `ScreenSpaceAmbientOcclusion`, build again: Unity left out render resources during the first import (seen once in a test copy)
 - Online: `soul.json` can be edited by hand, so the server must keep its own count of the bits won online and not trust the file

@@ -47,7 +47,7 @@ namespace Bit.Creature
         struct Pixel
         {
             public GlyphInstance glyph;
-            public char part;
+            public char mark, part;
             public float reach; // tail: 0 = where it joins the body, 1 = tip. Legs: 0 = hip, 1 = foot
         }
 
@@ -65,6 +65,8 @@ namespace Bit.Creature
         GlyphRenderer glyphs;
         Transform cam;
         Pixel[] pixels;          // from the middle of the body outward
+        Pixel[][] frames;        // the pictures of this action, or null when code moves it
+        float clock;             // the time used for tails and floating
         GlyphInstance[] current; // what was drawn last
         Vector3[] morphFrom;     // where each pixel was before the last change
         float morphStart = -100f, actionStart;
@@ -169,6 +171,7 @@ namespace Bit.Creature
                 action = value;
                 actionStart = Time.time;
                 ChoosePicture();
+                BuildFrames();
                 StartMorph();
             }
         }
@@ -284,14 +287,23 @@ namespace Bit.Creature
             bool asleep = action == CharacterAction.Sleep;
             bool eyeClosed = asleep || Mathf.Repeat(Time.time, blinkEvery) < blinkSeconds;
 
-            var now = new GlyphInstance[shown];
-            for (int i = 0; i < shown; i++)
+            clock = Time.time;
+            Pixel[] source = pixels;
+            int count = shown;
+            if (frames != null)
             {
-                now[i] = pixels[i].glyph;
-                Vector3 p = Pose(pixels[i], time);
+                source = frames[(int)(Mathf.Repeat(time / CycleSeconds(action), 1f) * frames.Length) % frames.Length];
+                count = bits < picture.Bits ? Mathf.Min(bits, source.Length) : source.Length;
+            }
+
+            var now = new GlyphInstance[count];
+            for (int i = 0; i < count; i++)
+            {
+                now[i] = source[i].glyph;
+                Vector3 p = frames != null ? now[i].position : Pose(source[i], time);
                 p.x = p.x * facing + walkX;
-                now[i].position = Vector3.Lerp(morphFrom[i], p, t);
-                if (pixels[i].part == 'o' && eyeClosed) now[i].brightness = 0.9f;
+                now[i].position = i < morphFrom.Length ? Vector3.Lerp(morphFrom[i], p, t) : p;
+                if (source[i].part == 'o' && eyeClosed) now[i].brightness = 0.9f;
                 if (asleep) now[i].brightness *= 0.6f;
             }
             current = now;
@@ -312,7 +324,7 @@ namespace Bit.Creature
             if (part == 't' && action != CharacterAction.Sleep)
             {
                 // Water animals swing the tail slower; tentacles bend like a wave from top to tip.
-                float a = Time.time * 2f * Mathf.PI / Mathf.Max(0.05f, walks ? wagSeconds : wagSeconds * 2.5f);
+                float a = clock * 2f * Mathf.PI / Mathf.Max(0.05f, walks ? wagSeconds : wagSeconds * 2.5f);
                 if (form.Moves == CharacterMoves.Drift) a -= pixel.reach * 2.5f - p.x;
                 float swing = Mathf.Sin(a) * wagWidth * pixel.reach;
                 if (flatTail) p.y += swing;
@@ -321,7 +333,7 @@ namespace Bit.Creature
             if (!walks)
             {
                 // Floating: the whole body goes up and down, and fish also wave from head to tail.
-                float t = Time.time * 1.6f;
+                float t = clock * 1.6f;
                 p.y += Mathf.Sin(t) * 0.12f;
                 if (form.Moves == CharacterMoves.Swim && action != CharacterAction.Sleep)
                     p.y += Mathf.Sin(t * 2f + p.x) * (action == CharacterAction.Walk ? 0.14f : 0.05f);
@@ -472,6 +484,7 @@ namespace Bit.Creature
             {
                 foreach (char mark in rows[r])
                 {
+                    if (CharacterDrawing.IsEmpty(mark)) continue;
                     char p = PartOf(mark);
                     if (p == 'h') sideView = true;
                     if (p < '1' || p > '4') continue;
@@ -496,7 +509,7 @@ namespace Bit.Creature
                 for (int c = 0; c < rows[r].Length; c++)
                 {
                     char mark = rows[r][c];
-                    if (mark == ' ') continue;
+                    if (CharacterDrawing.IsEmpty(mark)) continue;
                     char part = PartOf(mark);
 
                     var position = new Vector3((c - (cols - 1) * 0.5f) * step, Y(r), 0f);
@@ -512,6 +525,7 @@ namespace Bit.Creature
 
                     list.Add(new Pixel
                     {
+                        mark = mark,
                         part = part,
                         reach = reach,
                         glyph = new GlyphInstance
@@ -535,15 +549,147 @@ namespace Bit.Creature
                 mouth = Vector3.zero;
             }
 
-            // From the middle outward, so an incomplete character grows like Bit does.
-            list.Sort((a, b) =>
-            {
-                Vector3 p = a.glyph.position, q = b.glyph.position;
-                int order = p.sqrMagnitude.CompareTo(q.sqrMagnitude);
-                if (order == 0) order = p.y.CompareTo(q.y);
-                return order != 0 ? order : p.x.CompareTo(q.x);
-            });
+            list.Sort(FromTheMiddle);
             pixels = list.ToArray();
+            BuildFrames();
+        }
+
+        // From the middle outward, so an incomplete character grows like Bit does.
+        static int FromTheMiddle(Pixel a, Pixel b)
+        {
+            Vector3 p = a.glyph.position, q = b.glyph.position;
+            int order = p.sqrMagnitude.CompareTo(q.sqrMagnitude);
+            if (order == 0) order = p.y.CompareTo(q.y);
+            return order != 0 ? order : p.x.CompareTo(q.x);
+        }
+
+        void BuildFrames()
+        {
+            frames = null;
+            if (picture == null || !picture.Pictures.TryGetValue(action, out var pictures) || pictures.Count == 0) return;
+            frames = new Pixel[pictures.Count][];
+            for (int i = 0; i < frames.Length; i++) frames[i] = BuildFrame(pictures[i]);
+        }
+
+        Pixel[] BuildFrame(string[] rows)
+        {
+            int cols = 0;
+            foreach (string row in rows) cols = Mathf.Max(cols, row.Length);
+            var list = new List<Pixel>();
+            for (int r = 0; r < rows.Length; r++)
+            {
+                for (int c = 0; c < rows[r].Length; c++)
+                {
+                    char mark = rows[r][c];
+                    if (CharacterDrawing.IsEmpty(mark)) continue;
+                    int seed = (r * 73856093 ^ c * 19349663) & 0xFFFF; // the same place always looks the same
+                    list.Add(new Pixel
+                    {
+                        mark = mark,
+                        part = PartOf(mark),
+                        glyph = new GlyphInstance
+                        {
+                            position = new Vector3((c - (cols - 1) * 0.5f) * step, ((rows.Length - 1) * 0.5f - r) * step, 0f),
+                            size = step * 1.15f,
+                            glyph = (seed >> 3) & 1,
+                            brightness = Brightness(mark),
+                            phase = seed % 997 / 997f,
+                            flicker = seed % 991 / 991f,
+                        },
+                    });
+                }
+            }
+            list.Sort(FromTheMiddle);
+            return list.ToArray();
+        }
+
+        // Seconds for one round of an action. Its pictures are spread over it.
+        float CycleSeconds(CharacterAction which)
+        {
+            switch (which)
+            {
+                case CharacterAction.Walk: return Mathf.Max(0.05f, stepSeconds);
+                case CharacterAction.Jump: return Mathf.Max(0.1f, jumpSeconds);
+                case CharacterAction.Call: return Mathf.Max(0.8f, barkSeconds);
+                case CharacterAction.Sleep: return 2f * Mathf.PI / 1.8f;
+                default: return Mathf.Max(0.05f, form.Moves == CharacterMoves.Walk ? wagSeconds : wagSeconds * 2.5f);
+            }
+        }
+
+        // Turns the movement made by code into pictures, so they can be changed by hand in the drawing editor.
+        // Every picture keeps all the bits: one that lands on another moves to the nearest free cell.
+        public static List<string[]> MakePictures(CharacterForm form, CharacterDrawing drawing, CharacterAction action, int count)
+        {
+            var temporary = new GameObject("MakePictures") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                var c = temporary.AddComponent<Character>();
+                c.wild = true;
+                c.form = form;
+                c.picture = drawing;
+                c.action = action;
+                c.fitWidth = c.fitSize.x;
+                c.Build();
+
+                int rows = drawing.Rows.Length, cols = 0;
+                foreach (string row in drawing.Rows) cols = Mathf.Max(cols, row.Length);
+                float cycle = c.CycleSeconds(action), wag = c.CycleSeconds(CharacterAction.Idle);
+                float wags = Mathf.Max(1f, Mathf.Round(cycle / wag)); // whole swings, so the last picture leads to the first
+
+                var cells = new Vector2[count][];
+                int addX = 0, addY = 0; // extra cells, the same on both sides so the middle stays in place
+                for (int f = 0; f < count; f++)
+                {
+                    c.clock = wag * wags * f / count;
+                    cells[f] = new Vector2[c.pixels.Length];
+                    for (int i = 0; i < c.pixels.Length; i++)
+                    {
+                        Vector3 p = c.Pose(c.pixels[i], cycle * f / count) / c.step;
+                        Vector2 cell = cells[f][i] = new Vector2(p.x + (cols - 1) * 0.5f, (rows - 1) * 0.5f - p.y);
+                        addX = Mathf.Max(addX, Mathf.CeilToInt(Mathf.Max(-cell.x, cell.x - (cols - 1)) - 0.5f));
+                        addY = Mathf.Max(addY, Mathf.CeilToInt(Mathf.Max(-cell.y, cell.y - (rows - 1)) - 0.5f));
+                    }
+                }
+
+                var pictures = new List<string[]>();
+                bool full = false;
+                for (int f = 0; f < count; f++)
+                {
+                    if (full)
+                    {
+                        // No free cell for a bit: start again with more space.
+                        full = false;
+                        pictures.Clear();
+                        addX++;
+                        addY++;
+                        f = 0;
+                    }
+                    var grid = new char[rows + addY * 2][];
+                    for (int r = 0; r < grid.Length; r++) grid[r] = new string('.', cols + addX * 2).ToCharArray();
+                    for (int i = 0; i < c.pixels.Length; i++)
+                    {
+                        Vector2 exact = cells[f][i] + new Vector2(addX, addY);
+                        int bestR = -1, bestC = -1;
+                        float best = float.MaxValue;
+                        for (int reach = 0; reach < Mathf.Max(grid.Length, grid[0].Length) && bestR < 0; reach = reach * 2 + 1)
+                            for (int r = Mathf.Max(0, Mathf.RoundToInt(exact.y) - reach); r <= Mathf.Min(grid.Length - 1, Mathf.RoundToInt(exact.y) + reach); r++)
+                                for (int k = Mathf.Max(0, Mathf.RoundToInt(exact.x) - reach); k <= Mathf.Min(grid[0].Length - 1, Mathf.RoundToInt(exact.x) + reach); k++)
+                                {
+                                    float far = (new Vector2(k, r) - exact).sqrMagnitude;
+                                    if (grid[r][k] != '.' || far >= best) continue;
+                                    best = far;
+                                    bestR = r;
+                                    bestC = k;
+                                }
+                        if (bestR >= 0) grid[bestR][bestC] = c.pixels[i].mark;
+                        else full = true;
+                    }
+                    pictures.Add(System.Array.ConvertAll(grid, row => new string(row)));
+                    if (full && f == count - 1) f--; // so the last picture is made again too
+                }
+                return pictures;
+            }
+            finally { DestroyImmediate(temporary); }
         }
 
         // Some marks are only a darker or brighter version of a part.

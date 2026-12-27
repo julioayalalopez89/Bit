@@ -13,6 +13,13 @@ namespace Bit.Creature
         public readonly string Standing; // drawing to use for actions that need standing legs; null = this one
         public readonly int Bits;
 
+        // Pictures drawn by hand for an action, played one after another. An action without pictures is moved by code.
+        // The middle of a picture is the middle of this drawing.
+        public readonly Dictionary<CharacterAction, List<string[]>> Pictures = new Dictionary<CharacterAction, List<string[]>>();
+
+        // An empty cell. The dot keeps the size of a picture when a whole row or side is empty.
+        public static bool IsEmpty(char mark) => mark == ' ' || mark == '.';
+
         public CharacterDrawing(string name, string[] rows, string standing)
         {
             Name = name;
@@ -20,7 +27,7 @@ namespace Bit.Creature
             Standing = standing;
             foreach (string row in rows)
                 foreach (char c in row)
-                    if (c != ' ') Bits++;
+                    if (!IsEmpty(c)) Bits++;
         }
     }
 
@@ -41,6 +48,9 @@ namespace Bit.Creature
         public CharacterDrawing[] Drawings;
 
         public int MaxBits => Drawings[Drawings.Length - 1].Bits;
+
+        // Reads the files again the next time. The drawing editor calls it after saving.
+        public static void Reload() => all = null;
 
         // Every form, sorted by name.
         public static CharacterForm[] All
@@ -72,11 +82,19 @@ namespace Bit.Creature
             var form = new CharacterForm { Name = name };
             var drawings = new List<CharacterDrawing>();
             var rows = new List<string>();
+            var pictures = new List<(string name, CharacterAction action, string[] rows)>();
             string title = null;
 
             void Finish()
             {
-                if (title != null && rows.Count > 0)
+                // "Name @Walk" is a picture of the drawing Name while it walks; more of them follow in order.
+                int at = title != null ? title.IndexOf('@') : -1;
+                if (at >= 0)
+                {
+                    if (rows.Count > 0 && Enum.TryParse(title.Substring(at + 1).Trim(), true, out CharacterAction action))
+                        pictures.Add((title.Substring(0, at).Trim(), action, rows.ToArray()));
+                }
+                else if (title != null && rows.Count > 0)
                 {
                     string[] parts = title.Split('|');
                     var drawing = new CharacterDrawing(parts[0].Trim(), rows.ToArray(),
@@ -110,6 +128,14 @@ namespace Bit.Creature
                 }
             }
             Finish();
+
+            foreach (var picture in pictures)
+            {
+                var drawing = drawings.Find(d => d.Name == picture.name);
+                if (drawing == null) { Debug.LogWarning("[Character] " + name + ".txt has pictures for a missing drawing: " + picture.name); continue; }
+                if (!drawing.Pictures.TryGetValue(picture.action, out var list)) drawing.Pictures[picture.action] = list = new List<string[]>();
+                list.Add(picture.rows);
+            }
 
             drawings.Sort((a, b) => a.Bits.CompareTo(b.Bits));
             form.Drawings = drawings.ToArray();

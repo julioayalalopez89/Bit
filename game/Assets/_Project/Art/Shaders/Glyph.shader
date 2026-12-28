@@ -55,7 +55,7 @@ Shader "Bit/Glyph"
 
             // The player sees like with a flashlight, set by DataField.cs: where the light starts to fade, where it is dark
             // (1 = the nearest side of the screen).
-            // zw: big digits behind the wall as near as z keep _LeastLight there, and the ones farther than w keep nothing. x and y 0 = no flashlight.
+            // zw: big digits in front of the wall as near as z keep _LeastLight there, and the ones farther than w keep nothing. x and y 0 = no flashlight.
             float4 _BitBeam;
 
             struct Attributes
@@ -137,7 +137,8 @@ Shader "Bit/Glyph"
                 float ring = (away - age * 0.75) * 12.0;
                 float wave1 = exp(-ring * ring) * saturate(1.0 - age / 1.4) * _BitTint.w * rain;
                 tint = lerp(tint, _BitTint.rgb, saturate(near * 0.6 + wave1));
-                brightness *= 1.0 - 0.45 * exp(-away * away * 30.0) * _BitTint.w * rain;
+                float dark = _Sphere > 0.0 ? 0.45 : 0.75; // the big digits are in front of it
+                brightness *= 1.0 - dark * exp(-away * away * 30.0) * _BitTint.w * rain;
                 brightness += wave1 * 0.12;
 
                 // The same rain falls through a body: a green light goes down each of its columns.

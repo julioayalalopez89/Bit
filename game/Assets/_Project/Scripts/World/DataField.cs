@@ -14,8 +14,8 @@ namespace Bit.World
         const float RoundHeight = 24f;      // the light starts again at the top after this height
         const int Parts = 16;
         const int PartsPerFrame = 3;
-        const float FarHeight = 1.8f;       // of the big columns, up and down, times their distance
-        const float FarRound = 24f;         // digits. In a big column the light starts again after this many, or after RoundHeight
+        const float BigHeight = 1.8f;       // of the big columns, up and down, times their distance
+        const float BigRound = 24f;         // digits. In a big column the light starts again after this many, or after RoundHeight
         const float Highest = 75f;          // degrees up and down. The camera never sees more
 
         [Header("Wall")]
@@ -23,14 +23,16 @@ namespace Bit.World
         [Tooltip("Low, so the character stands out.")]
         [SerializeField] float wallLight = 0.2f;
 
-        [Header("Columns of big digits far behind the wall")]
+        [Header("Columns of big digits in front of the wall")]
         [Tooltip("All around. 0 = none.")]
-        [SerializeField] int farColumns = 60;
-        [Tooltip("Dimmer than the wall.")]
-        [SerializeField] float farRainLight = 0.13f;
-        [SerializeField] Vector2 farSize = new Vector2(1.3f, 4.2f);
-        [Tooltip("From the middle of the world. The wall is at 11.")]
-        [SerializeField] Vector2 farDistance = new Vector2(15f, 27f);
+        [SerializeField] int bigColumns = 60;
+        [Tooltip("Dimmer than the wall, because they also pass in front of the character.")]
+        [SerializeField] float bigLight = 0.11f;
+        [SerializeField] Vector2 bigSize = new Vector2(0.5f, 1.6f);
+        [Tooltip("From the middle of the world. The wall is at 11, and the camera moves up to 1.5 to the sides.")]
+        [SerializeField] Vector2 bigDistance = new Vector2(6f, 9.5f);
+        [Tooltip("When the player looks around, they pass this much faster than the wall. 0 = the same.")]
+        [SerializeField] float passFaster = 0.3f;
         [Tooltip("How much of their light the nearest of them keep at the dark borders. 0 = the dark covers them like the rest.")]
         [SerializeField, Range(0f, 1f)] float nearestKeepLight = 1f;
         const float NearestPart = 0.45f; // of the distances. The light they keep gets less until here
@@ -48,7 +50,8 @@ namespace Bit.World
 
         readonly GlyphRenderer[] parts = new GlyphRenderer[Parts];
         readonly float[] builtStep = new float[Parts];
-        GlyphRenderer far;
+        GlyphRenderer big;
+        float bigTurn, lookedAt; // degrees
 
         void Start()
         {
@@ -60,13 +63,13 @@ namespace Bit.World
                 parts[i].SetLook(wallColor, hueVariation: 0f, fadeNear: 14f, fadeFar: 24f, drift: 0f, flipRate: FlipRate);
             }
 
-            if (farColumns > 0)
+            if (bigColumns > 0)
             {
-                far = new GameObject("Far digits", typeof(GlyphRenderer)).GetComponent<GlyphRenderer>();
-                far.transform.SetParent(transform, false);
-                far.transform.position = WallSphere.Middle;
-                far.SetLook(wallColor, hueVariation: 0.03f, fadeNear: 14f, fadeFar: 42f, drift: 0f, flipRate: 0.12f);
-                far.SetGlyphs(BuildFar());
+                big = new GameObject("Big digits", typeof(GlyphRenderer)).GetComponent<GlyphRenderer>();
+                big.transform.SetParent(transform, false);
+                big.transform.position = WallSphere.Middle;
+                big.SetLook(wallColor, hueVariation: 0.03f, fadeNear: 6f, fadeFar: 20f, drift: 0f, flipRate: 0.12f);
+                big.SetGlyphs(BuildBig());
             }
 
             var cam = Camera.main;
@@ -79,8 +82,8 @@ namespace Bit.World
 
         void LateUpdate()
         {
-            Shader.SetGlobalVector(BeamId, new Vector4(beam.x, beam.y, farDistance.x, Mathf.Lerp(farDistance.x, farDistance.y, NearestPart)));
-            if (far != null) far.LeastLight = nearestKeepLight;
+            Shader.SetGlobalVector(BeamId, new Vector4(beam.x, beam.y, bigDistance.x, Mathf.Lerp(bigDistance.x, bigDistance.y, NearestPart)));
+            if (big != null) MoveBig();
             var main = VoidSetup.Main;
             var cam = Camera.main;
             if (main == null || main.Step <= 0f || cam == null) return;
@@ -135,21 +138,34 @@ namespace Bit.World
             return all.ToArray();
         }
 
-        // Columns of big digits all around, each at its own distance, with light falling down them like on the wall. The
-        // light falls as fast as on the wall, so in the farther ones it looks slower. The columns also move less than the
-        // wall when the camera swings (DepthParallax), so the world looks deep.
-        GlyphInstance[] BuildFar()
+        // The camera only turns when the player looks around, and then near and far things move the same on the screen.
+        // So the big digits turn a little the other way, to look closer than the wall. When the camera swings
+        // (DepthParallax) it really moves, and that needs no help.
+        void MoveBig()
+        {
+            big.LeastLight = nearestKeepLight;
+            Vector2 looks = OrbitCamera.LooksAt / WallSphere.Radius * Mathf.Rad2Deg;
+            bigTurn = Mathf.Repeat(bigTurn - Mathf.DeltaAngle(lookedAt, looks.x) * passFaster, 360f);
+            lookedAt = looks.x;
+            float down = looks.y * Mathf.Deg2Rad * passFaster * (bigDistance.x + bigDistance.y) * 0.5f;
+            big.transform.SetPositionAndRotation(WallSphere.Middle + Vector3.down * down, Quaternion.Euler(0f, bigTurn, 0f));
+        }
+
+        // Columns of big digits all around, between the camera and the wall, each at its own distance, with light falling
+        // down them like on the wall. The light falls as fast as on the wall, so in the nearer ones it looks faster.
+        // They are dim, and darker over the character (Glyph.shader), so it stays easy to see.
+        GlyphInstance[] BuildBig()
         {
             var all = new System.Collections.Generic.List<GlyphInstance>();
-            for (int c = 0; c < farColumns; c++)
+            for (int c = 0; c < bigColumns; c++)
             {
-                float turn = c * 2f * Mathf.PI / farColumns;
-                float distance = Mathf.Lerp(farDistance.x, farDistance.y, Chance(c, 203));
-                float size = Mathf.Lerp(farSize.x, farSize.y, Chance(c, 204) * Chance(c, 205)); // more small ones than big ones
+                float turn = c * 2f * Mathf.PI / bigColumns;
+                float distance = Mathf.Lerp(bigDistance.x, bigDistance.y, Chance(c, 203));
+                float size = Mathf.Lerp(bigSize.x, bigSize.y, Chance(c, 204) * Chance(c, 205)); // more small ones than big ones
                 float step = size / 1.15f; // as close together as on the wall
-                float round = Mathf.Max(RoundHeight, FarRound * step);
-                float light = farRainLight * Mathf.Lerp(0.6f, 1f, Chance(c, 207));
-                int up = Mathf.CeilToInt(FarHeight * distance / step);
+                float round = Mathf.Max(RoundHeight, BigRound * step);
+                float light = bigLight * Mathf.Lerp(0.6f, 1f, Chance(c, 207));
+                int up = Mathf.CeilToInt(BigHeight * distance / step);
                 for (int r = -up; r <= up; r++)
                 {
                     all.Add(new GlyphInstance

@@ -33,6 +33,8 @@ namespace Bit.Soul
         [JsonProperty("traits")] public Traits Traits = new Traits();
         [JsonProperty("needs")] public Needs Needs = new Needs();
         [JsonProperty("knowledge")] public List<KnowledgeEntry> Knowledge = new List<KnowledgeEntry>();
+        // What it can do when the player asks. Missing until it practices the first one.
+        [JsonProperty("tricks", NullValueHandling = NullValueHandling.Ignore)] public List<TrickData> Tricks;
         [JsonProperty("behaviorWeights")] public Dictionary<string, float> BehaviorWeights = new Dictionary<string, float>();
         [JsonProperty("memories")] public List<Memory> Memories = new List<Memory>();
     }
@@ -58,6 +60,14 @@ namespace Bit.Soul
         [JsonProperty("strength")] public float Strength;     // 0..1, grows with repetition
         [JsonProperty("timesTaught")] public int TimesTaught;
         [JsonProperty("learnedOn")] public DateTime LearnedOn;
+    }
+
+    public class TrickData
+    {
+        [JsonProperty("name")] public string Name;           // e.g. "spin"
+        [JsonProperty("skill")] public float Skill;          // 0..1, grows with practice
+        [JsonProperty("timesPracticed")] public int TimesPracticed;
+        [JsonProperty("learnedOn", NullValueHandling = NullValueHandling.Ignore)] public DateTime? LearnedOn; // missing while it is still learning
     }
 
     public class Memory

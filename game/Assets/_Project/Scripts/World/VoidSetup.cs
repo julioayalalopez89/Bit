@@ -34,6 +34,9 @@ namespace Bit.World
             if (Object.FindAnyObjectByType<CareScreen>() == null)
                 new GameObject("GameScreens", typeof(CareScreen), typeof(PlayScreen), typeof(FightScreen), typeof(EditScreen));
 
+            if (Object.FindAnyObjectByType<Flashlight>() == null)
+                new GameObject("Flashlight", typeof(Flashlight));
+
             if (Object.FindAnyObjectByType<FormPicker>() == null)
                 new GameObject("FormPicker", typeof(FormPicker)); // opens by itself until a form is chosen
 

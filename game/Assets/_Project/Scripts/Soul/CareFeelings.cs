@@ -8,6 +8,9 @@ namespace Bit.Soul
     // Where it goes when it walks.
     public enum Goal { Wander, Orb, Player, Away }
 
+    // What it does when the player moves the light.
+    public enum LightMood { Chase, Hide, Ignore }
+
     // The player never sees energy or mood as numbers: the character shows them by what it does.
     // A hungry one calls more, a sad one turns away, a happy one jumps, a tired one lies down. But any of them can do
     // anything, so the player gets to know it with time and is never completely sure.
@@ -43,6 +46,20 @@ namespace Bit.Soul
             weights[(int)Goal.Away] = 0.2f + 4f * Sadness(soul);
             return (Goal)Pick(weights, rng);
         }
+
+        // A playful and happy one chases the light, a sad or fearful one hides from it, a tired or hungry one does not care.
+        public static LightMood NextLightMood(SoulData soul, Random rng)
+        {
+            if (CareRules.IsTired(soul)) return LightMood.Ignore;
+            var weights = new float[3];
+            weights[(int)LightMood.Chase] = 1f + 5f * soul.Traits.Playfulness * (0.5f + Joy(soul)) * (1f - Sadness(soul));
+            weights[(int)LightMood.Hide] = 0.8f * (1f - soul.Traits.Courage) + 5f * Sadness(soul);
+            weights[(int)LightMood.Ignore] = 0.3f + 3f * Hunger(soul);
+            return (LightMood)Pick(weights, rng);
+        }
+
+        // Then it gets bored.
+        public static float LightSeconds(SoulData soul, Random rng) => 8f + 14f * (float)rng.NextDouble() + 14f * Joy(soul);
 
         static int Pick(float[] weights, Random rng)
         {

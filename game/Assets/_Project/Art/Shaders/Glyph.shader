@@ -58,6 +58,9 @@ Shader "Bit/Glyph"
             // zw: big digits in front of the wall as near as z keep _LeastLight there, and the ones farther than w keep nothing. x and y 0 = no flashlight.
             float4 _BitBeam;
 
+            // Where that light is, set by DataField.cs. xy: from the middle of the screen, like above. z: size of its bright spot, w: how bright.
+            float4 _BitLight;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;  // glyph center (same for all 4 corners)
@@ -149,9 +152,13 @@ Shader "Bit/Glyph"
                 // The light of the flashlight is round, whatever the shape of the screen.
                 if (_BitBeam.y > 0.0)
                 {
-                    float4 onScreen = TransformWorldToHClip(center);
-                    float2 fromMiddle = onScreen.xy / max(0.01, onScreen.w) * _ScreenParams.xy / min(_ScreenParams.x, _ScreenParams.y);
-                    float light = 1.0 - smoothstep(_BitBeam.x, _BitBeam.y, length(fromMiddle));
+                    // Without the projection's sign, because y is upside down on some systems.
+                    float3 seen = TransformWorldToView(center);
+                    float2 onScreen = seen.xy * abs(float2(UNITY_MATRIX_P[0][0], UNITY_MATRIX_P[1][1])) / max(0.01, -seen.z);
+                    float2 fromLight = onScreen * _ScreenParams.xy / min(_ScreenParams.x, _ScreenParams.y) - _BitLight.xy;
+                    float light = 1.0 - smoothstep(_BitBeam.x, _BitBeam.y, length(fromLight));
+                    float spot = exp(-dot(fromLight, fromLight) / max(0.001, _BitLight.z * _BitLight.z)) * _BitLight.w * step(0.0, -seen.z);
+                    brightness += spot * rain * step(0.001, _Sphere); // only the digits of the wall
                     float nearest = saturate((_BitBeam.w - length(v.positionOS.xz)) / max(0.01, _BitBeam.w - _BitBeam.z));
                     brightness *= max(light, _LeastLight * (_Sphere > 0.0 ? 1.0 : nearest));
                 }

@@ -40,13 +40,15 @@ namespace Bit.World
         [Header("Flashlight")]
         [Tooltip("The player sees the world like with a flashlight. 1 = from the middle to the nearest side of the screen. x = the light starts to fade here, y = dark from here.")]
         [SerializeField] Vector2 beam = new Vector2(0.25f, 1.45f);
+        [Tooltip("The bright spot in its middle while the player moves it (see Flashlight). x = its size, y = its light.")]
+        [SerializeField] Vector2 spot = new Vector2(0.26f, 0.4f);
 
         [Header("Camera")]
         [Tooltip("Set the main camera to a solid background color (palette background).")]
         [SerializeField] bool setupCamera = true;
         [SerializeField] Color darkness = new Color32(0x02, 0x05, 0x03, 0xFF);
 
-        static readonly int BeamId = Shader.PropertyToID("_BitBeam");
+        static readonly int BeamId = Shader.PropertyToID("_BitBeam"), LightId = Shader.PropertyToID("_BitLight");
 
         readonly GlyphRenderer[] parts = new GlyphRenderer[Parts];
         readonly float[] builtStep = new float[Parts];
@@ -83,6 +85,7 @@ namespace Bit.World
         void LateUpdate()
         {
             Shader.SetGlobalVector(BeamId, new Vector4(beam.x, beam.y, bigDistance.x, Mathf.Lerp(bigDistance.x, bigDistance.y, NearestPart)));
+            Shader.SetGlobalVector(LightId, new Vector4(Flashlight.At.x, Flashlight.At.y, spot.x, spot.y * Flashlight.Core));
             if (big != null) MoveBig();
             var main = VoidSetup.Main;
             var cam = Camera.main;
@@ -191,7 +194,7 @@ namespace Bit.World
             Vector3 p = cam.WorldToViewportPoint(place);
             if (p.z <= 0f) return 0f;
             Vector2 fromMiddle = new Vector2((p.x * 2f - 1f) * cam.aspect, p.y * 2f - 1f) / Mathf.Min(1f, cam.aspect);
-            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(beam.x, beam.y, fromMiddle.magnitude));
+            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(beam.x, beam.y, (fromMiddle - Flashlight.At).magnitude));
         }
 
         // What each cell of the wall shows. The character asks for the cells it lights up.

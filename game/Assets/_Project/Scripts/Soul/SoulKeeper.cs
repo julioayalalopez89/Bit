@@ -120,6 +120,16 @@ namespace Bit.Soul
             return bits;
         }
 
+        // Playing with the light (see TrickRules).
+        public void CatchLight() => CareRules.CatchLight(Soul);
+
+        public TrickTry Practice(string trick, out bool learned)
+        {
+            var result = TrickRules.Practice(Soul, trick, rng, DateTime.UtcNow, out learned);
+            Save(forceBackup: learned);
+            return result;
+        }
+
         bool Saved(bool changed)
         {
             if (changed) Save();

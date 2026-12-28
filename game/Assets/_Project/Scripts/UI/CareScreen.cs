@@ -8,7 +8,8 @@ namespace Bit.UI
     // Home: shows the character and its bits, with buttons to feed it, play, fight and edit its drawing.
     // Its energy and mood are never shown: the player has to read them in what it does (see CareFeelings).
     // Only the test bar shows the numbers.
-    public class CareScreen : MonoBehaviour
+    // How it plays with the light and learns tricks: CareLight.cs.
+    public partial class CareScreen : MonoBehaviour
     {
         static readonly Color EnergyColor = new Color(0.3f, 0.85f, 0.45f);
         static readonly Color MoodColor = new Color(1f, 0.45f, 0.7f);
@@ -22,7 +23,7 @@ namespace Bit.UI
         readonly System.Random rng = new System.Random();
 
         // Where it is on the wall. It is smaller than on other screens, so it has space to walk.
-        const float HomeRoom = 0.7f, WalkSpeed = 1.1f;
+        const float HomeRoom = 0.7f, WalkSpeed = 1.1f, Lowest = -2.6f, Highest = 3.2f;
         static readonly Vector2 NearOrb = new Vector2(0.4f, 2f); // a little below it
         Vector2 spot, target;
         float heading = 1f;    // it usually keeps walking the same way
@@ -59,6 +60,7 @@ namespace Bit.UI
             if (keeper == null || keeper.Soul == null) return false;
             if (!keeper.Feed(out int bits)) { Refuse("I won't eat"); return false; }
             Do(Act.Jump, 1.6f);
+            busyUntil = Time.time + 1.6f;
             Say(bits > 0 ? "Yum!  +1 bit" : "Yum!  No more bits offline");
             return true;
         }
@@ -81,7 +83,7 @@ namespace Bit.UI
                     x = spot.x + heading * Between(7f, 12f);
                     break;
             }
-            return new Vector2(x, Mathf.Clamp(y, -2.6f, 3.2f));
+            return new Vector2(x, Mathf.Clamp(y, Lowest, Highest));
         }
 
         // The short way there, or a part of it if it is far. Already there: it keeps exploring.
@@ -106,7 +108,7 @@ namespace Bit.UI
             }
             if (character.Action == CharacterAction.Walk && !BitTestBar.Active)
             {
-                spot = Vector2.MoveTowards(spot, target, WalkSpeed * Time.deltaTime);
+                spot = Vector2.MoveTowards(spot, target, walkSpeed * Time.deltaTime);
                 if (Mathf.Abs(target.x - spot.x) > 0.05f) character.LooksLeft = target.x < spot.x;
                 if (spot == target) actUntil = 0f; // it has arrived
                 float round = WallSphere.Wrap(spot.x) - spot.x; // it has walked past the back of the world
@@ -120,6 +122,7 @@ namespace Bit.UI
         void Refuse(string text)
         {
             Do(Act.TurnAway, 2.5f);
+            busyUntil = Time.time + 2.5f;
             Say(text);
         }
 
@@ -135,7 +138,9 @@ namespace Bit.UI
         void Do(Act act, float seconds)
         {
             actUntil = Time.time + seconds;
+            walkSpeed = WalkSpeed;
             if (character == null) return;
+            character.Hurry = 1f;
             character.LooksLeft = act == Act.TurnAway;
             character.Action = ActionOf(act);
             if (act != Act.Walk) return;
@@ -155,9 +160,9 @@ namespace Bit.UI
             }
         }
 
-        void Say(string text)
+        void Say(string text, float seconds = 3f)
         {
-            if (character != null) speech.Say(character, text, 3f);
+            if (character != null) speech.Say(character, text, seconds);
         }
 
         void Update()
@@ -170,7 +175,7 @@ namespace Bit.UI
             Roam();
             if (BitTestBar.Active) return; // the test bar chooses the action
 
-            if (Time.time >= actUntil)
+            if (!WithLight(keeper) && Time.time >= actUntil && !ShowsOff(keeper))
             {
                 Act next = CareFeelings.NextAct(keeper.Soul, rng);
                 Do(next, CareFeelings.Seconds(next, rng));
@@ -195,6 +200,7 @@ namespace Bit.UI
 
         void Leave(Screens to)
         {
+            StopTrick();
             Do(Act.Rest, 0f); // so it chooses something new when it comes back
             GameScreen.Go(to);
         }
@@ -242,8 +248,9 @@ namespace Bit.UI
             y += u * 0.75f;
             if (BitTestBar.Active)
             {
-                GameUi.Bar(GameUi.Cell(y, u * 0.45f, 0, 2), "Energy", soul.Needs.Energy, EnergyColor);
-                GameUi.Bar(GameUi.Cell(y, u * 0.45f, 1, 2), "Mood", soul.Needs.Mood, MoodColor);
+                GameUi.Bar(GameUi.Cell(y, u * 0.45f, 0, 3), "Energy", soul.Needs.Energy, EnergyColor);
+                GameUi.Bar(GameUi.Cell(y, u * 0.45f, 1, 3), "Mood", soul.Needs.Mood, MoodColor);
+                GameUi.Bar(GameUi.Cell(y, u * 0.45f, 2, 3), "Spin", TrickRules.Find(soul, TrickRules.Spin)?.Skill ?? 0f, EnergyColor);
                 return;
             }
 

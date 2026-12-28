@@ -73,6 +73,13 @@ namespace Bit.Soul
             return SoulRules.AddBits(soul, Math.Min(MostPlayBits, caught / CaughtPerBit), bitLimit);
         }
 
+        // It caught the player's light. Only fun: no bits, or chasing it all day would be the best way to grow.
+        public static void CatchLight(SoulData soul)
+        {
+            soul.Needs.Mood = Clamp01(soul.Needs.Mood + 0.02f);
+            soul.Needs.Energy = Clamp01(soul.Needs.Energy - 0.005f);
+        }
+
         // Winning gives more bits against bigger opponents. Losing costs no bits.
         public static int FinishFight(SoulData soul, bool won, string opponent, int opponentBits, int bitLimit, DateTime nowUtc)
         {

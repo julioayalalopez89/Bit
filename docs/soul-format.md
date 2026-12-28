@@ -16,6 +16,9 @@ One JSON file, `soul.json`. Any "body" (this game, RoboWar, the Raspberry Pi rob
   "knowledge": [
     { "word": "orb", "target": "orb", "strength": 0.58, "timesTaught": 2, "learnedOn": "2026-12-01T21:41:00Z" }
   ],
+  "tricks": [
+    { "name": "spin", "skill": 0.63, "timesPracticed": 8, "learnedOn": "2026-12-02T18:05:00Z" }
+  ],
   "behaviorWeights": { "wander": 0.5, "look_at_orb": 0.6, "ask_question": 0.3, "sleep": 0.2 },
   "memories": [
     { "date": "2026-12-01T21:40:00Z", "event": "born", "detail": "Bit" },
@@ -36,13 +39,15 @@ One JSON file, `soul.json`. Any "body" (this game, RoboWar, the Raspberry Pi rob
 | `traits` | 0..1. Personality; changes slowly. |
 | `needs` | 0..1. Current state. |
 | `knowledge` | Word ↔ target associations. `target` is an object id (`orb`, `ball`, `self`...). A word is **known** when `strength >= 0.5`. |
+| `tricks` | What it can do when asked. Missing until it practices the first one. `skill` is 0..1 and grows with practice; `learnedOn` is missing while it is still learning. A program that does not know a trick ignores it. |
 | `behaviorWeights` | Action name → 0.05..1. Higher = more likely to be chosen. |
-| `memories` | Important events: `born`, `first_word`, `stage_up`, `player_absent`, ... |
+| `memories` | Important events: `born`, `first_word`, `stage_up`, `player_absent`, `learned_trick`, ... |
 
 ## Rules (v1)
 - New word: strength 0.35. Each repeat: `strength += (1 - strength) * 0.35`.
 - Stages by known words: Nibble 5, Byte 20, Kilobyte 50 (+ at least 10 memories).
 - Praise: weight +0.1, mood +0.1. Correct: weight −0.1, mood −0.05.
+- Tricks: the first try never works. Each try adds about 12% of the missing `skill`, a good one more. The first good try from `skill` 0.6 on sets `learnedOn`.
 - Away for 1+ days: a `player_absent` memory, mood drops (max −0.5).
 
 ## Storage

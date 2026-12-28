@@ -69,7 +69,7 @@ namespace Bit.Creature
         float clock;             // the time used for tails and floating
         GlyphInstance[] current; // what was drawn last
         Vector3[] morphFrom;     // where each pixel was before the last change
-        float morphStart = -100f, actionStart;
+        float morphStart = -100f, actionTime;
         int bits, shown, legCount;
         CharacterDrawing original, picture; // the drawing of the file, and the same one grown to the bits it has
         CharacterAction action;
@@ -88,6 +88,8 @@ namespace Bit.Creature
         public bool LooksLeft { get; set; }
         // When it walks, it stays in its place instead of going to both sides.
         public bool OnTheSpot { get; set; }
+        // How fast its legs go when it walks: 1 = calm.
+        public float Hurry { get; set; } = 1f;
         // Width and height of the drawing now, in world units.
         public Vector2 DrawnSize { get; private set; }
 
@@ -129,10 +131,50 @@ namespace Bit.Creature
         {
             Place = Vector3.zero;
             LooksLeft = OnTheSpot = false;
+            spinTurns = 0f;
             maxStep = float.MaxValue;
             room = 0f; // so it is always built again
             Room = 1f;
             Action = CharacterAction.Idle;
+        }
+
+        // Turns around itself this many times (half turns count too: it ends looking the other way). A dizzy one sways after it.
+        // Returns the seconds it takes.
+        public float Spin(float turns, bool dizzy)
+        {
+            Action = CharacterAction.Idle;
+            spinStart = Time.time;
+            spinTurns = turns;
+            spinDizzy = dizzy;
+            return turns * TurnSeconds + (dizzy ? DizzySeconds : 0f);
+        }
+
+        const float TurnSeconds = 0.8f, DizzySeconds = 0.8f;
+        float spinStart, spinTurns; // 0 turns = it does not spin
+        bool spinDizzy;
+
+        // side: 1 = as it was, 0 = seen from its narrow side, -1 = the other way around. lean: in degrees.
+        void SpinNow(out float side, out float lean)
+        {
+            side = 1f;
+            lean = 0f;
+            if (spinTurns <= 0f) return;
+            float turning = spinTurns * TurnSeconds, age = Time.time - spinStart;
+            side = Mathf.Cos(2f * Mathf.PI * spinTurns * Mathf.SmoothStep(0f, 1f, age / turning));
+            float after = (age - turning) / DizzySeconds;
+            if (after < 0f) return;
+            if (spinDizzy && after < 1f)
+            {
+                lean = 16f * Mathf.Sin(after * 3f * Mathf.PI);
+                return;
+            }
+            if (side < 0f)
+            {
+                LooksLeft = !LooksLeft;
+                facing = -facing;
+                side = 1f;
+            }
+            spinTurns = 0f;
         }
 
         // Lights up (or goes dark, below 0) for a moment.
@@ -187,7 +229,7 @@ namespace Bit.Creature
             {
                 if (value == action) return;
                 action = value;
-                actionStart = Time.time;
+                actionTime = 0f;
                 ChoosePicture();
                 BuildFrames();
                 StartMorph();
@@ -290,7 +332,8 @@ namespace Bit.Creature
             flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 3f);
             glyphs.Intensity = 1.25f + flash; // clearly brighter than the wall
 
-            float time = Time.time - actionStart;
+            actionTime += Time.deltaTime * (action == CharacterAction.Walk ? Hurry : 1f);
+            float time = actionTime;
             float turnTo = LooksLeft ? -1f : 1f, walkX = 0f;
             if (action == CharacterAction.Walk && !OnTheSpot)
             {
@@ -299,6 +342,10 @@ namespace Bit.Creature
                 turnTo = Mathf.Cos(a) >= 0f ? 1f : -1f;
             }
             facing = Mathf.MoveTowards(facing, turnTo, Time.deltaTime * 4f);
+
+            SpinNow(out float side, out float lean);
+            Quaternion leaning = Quaternion.Euler(0f, 0f, lean);
+            Vector3 feet = new Vector3(0f, ground, 0f);
 
             float t = Mathf.SmoothStep(0f, 1f, (Time.time - morphStart) / Mathf.Max(0.01f, morphSeconds));
             bool asleep = action == CharacterAction.Sleep;
@@ -318,7 +365,8 @@ namespace Bit.Creature
             {
                 now[i] = source[i].glyph;
                 Vector3 p = frames != null ? now[i].position : Pose(source[i], time);
-                p.x = p.x * facing + walkX;
+                p.x = p.x * facing * side + walkX;
+                if (lean != 0f) p = feet + leaning * (p - feet);
                 now[i].position = i < morphFrom.Length ? Vector3.Lerp(morphFrom[i], p, t) : p;
                 if (source[i].part == 'o' && eyeClosed) now[i].brightness = 0.9f;
                 if (asleep) now[i].brightness *= 0.6f;

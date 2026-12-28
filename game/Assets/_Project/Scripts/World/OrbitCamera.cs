@@ -6,7 +6,8 @@ namespace Bit.World
 {
     // The camera stands in the middle of the wall's sphere and looks around, always with a very slow movement.
     // It follows the character softly: it only turns when the character gets near the side, so it is not always centered.
-    // Drag (mouse or finger) to look anywhere. Then it stops following until Center is called (the button at home).
+    // Drag (mouse, or two fingers because one moves the light) to look anywhere. The light held at the side of a phone turns it too.
+    // Then it stops following until Center is called (the button at home).
     // It never moves the camera itself: it gives DepthParallax the rest pose, so both effects add up.
     // VoidSetup adds it to the Main Camera, so no setup is needed.
     [RequireComponent(typeof(DepthParallax))]
@@ -31,6 +32,8 @@ namespace Bit.World
         [Header("Drag")]
         [Tooltip("Degrees for a drag as long as the screen is tall.")]
         [SerializeField] float dragDegrees = 90f;
+        [Tooltip("Degrees per second while a finger holds the light at the side of the screen.")]
+        [SerializeField] float edgeSpeed = 40f;
         [Tooltip("How fast the turn stops after letting go. Higher = stops sooner.")]
         [SerializeField] float friction = 4f;
 
@@ -41,7 +44,7 @@ namespace Bit.World
         float yaw, pitch;   // where it looks, without the slow movement
         Vector2 speed;      // degrees per second: x = yaw, y = pitch
         Vector2 lastPointer;
-        bool dragging, following = true, centering, inGame;
+        bool dragging, twoFingers, following = true, centering, inGame;
         float dragged;      // degrees since the press. A tap is not a drag
         float swayPart = 1f;
         Vector2 seen;       // where the character was, in degrees
@@ -121,6 +124,11 @@ namespace Bit.World
                 }
                 else
                 {
+                    if (Flashlight.Edge != 0f)
+                    {
+                        speed.x = Mathf.MoveTowards(speed.x, Flashlight.Edge * edgeSpeed, edgeSpeed * 6f * dt);
+                        following = centering = false;
+                    }
                     yaw += speed.x * dt;
                     pitch += speed.y * dt;
                     speed *= Mathf.Exp(-friction * dt);
@@ -156,11 +164,13 @@ namespace Bit.World
         Vector2 ReadDrag()
         {
             var pointer = Pointer.current; // mouse or touch, whichever was used last
-            if (pointer == null || !pointer.press.isPressed) { dragging = false; return Vector2.zero; }
+            bool touch = pointer is Touchscreen;
+            if (pointer == null || !pointer.press.isPressed || touch && Flashlight.Fingers < 2) { dragging = twoFingers = false; return Vector2.zero; }
 
             Vector2 p = pointer.position.ReadValue();
-            if (pointer.press.wasPressedThisFrame)
+            if (touch ? !twoFingers : pointer.press.wasPressedThisFrame)
             {
+                twoFingers = touch;
                 // Only drags that start inside the game view count, and not on the test bars.
                 dragging = p.x >= 0f && p.y >= 0f && p.x <= Screen.width && p.y <= Screen.height
                     && !BitTestBar.Covers(p) && !FormPicker.Covers(p)

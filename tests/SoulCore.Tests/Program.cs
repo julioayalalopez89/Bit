@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Bit.Battle;
 using Bit.Soul;
+using Bit.World;
 
 // Tiny test runner for the soul core. Run: dotnet run
 static class Program
@@ -149,6 +150,62 @@ static class Program
             if (CareRules.Feed(picky, 200, out _, luck)) ateHungry++;
         }
         Check(ate > 300 && ate < 700 && ateHungry == 1000, "it may refuse food when it is not hungry, never when it is");
+
+        Console.WriteLine("Light and tricks");
+        int[] Lights(float energy, float mood)
+        {
+            var one = SoulRules.CreateNew("Bit", t0);
+            one.Needs.Energy = energy;
+            one.Needs.Mood = mood;
+            var chance = new Random(5);
+            var counts = new int[3];
+            for (int i = 0; i < 3000; i++) counts[(int)CareFeelings.NextLightMood(one, chance)]++;
+            return counts;
+        }
+        int[] glowing = Lights(0.8f, 1f), afraid = Lights(0.8f, 0.05f), sleepy = Lights(0.1f, 0.6f);
+        Check(glowing[(int)LightMood.Chase] > 2000 && glowing.All(c => c > 0), "a happy one mostly chases the light, but not always");
+        Check(afraid[(int)LightMood.Hide] > 1500 && sleepy[(int)LightMood.Ignore] == 3000, "a sad one mostly hides from it, a tired one does not care");
+        Check(SoulRules.CreateNew("Bit", t0).Tricks == null && !SoulStore.ToJson(SoulRules.CreateNew("Bit", t0)).Contains("tricks"), "no tricks are saved before the first practice");
+
+        int fewest = 999, most = 0, tries = 0, rightFirst = 0, puzzled = 0, forgets = 0, knownGood = 0;
+        for (int seed = 0; seed < 500; seed++)
+        {
+            var one = SoulRules.CreateNew("Bit", t0);
+            var chance = new Random(seed);
+            int n = 0;
+            bool learned = false;
+            while (!learned && n < 200)
+            {
+                var result = TrickRules.Practice(one, TrickRules.Spin, chance, t0, out learned);
+                if (n == 0) { if (result == TrickTry.Puzzled) puzzled++; if (result == TrickTry.Does) rightFirst++; }
+                n++;
+            }
+            fewest = Math.Min(fewest, n);
+            most = Math.Max(most, n);
+            tries += n;
+            if (!TrickRules.Knows(SoulStore.FromJson(SoulStore.ToJson(one)), TrickRules.Spin) || one.Memories.Count(m => m.Event == "learned_trick") != 1) forgets++;
+            if (TrickRules.Practice(one, TrickRules.Spin, chance, t0, out learned) == TrickTry.Does && !learned) knownGood++;
+        }
+        Console.WriteLine("       learns to spin with " + fewest + " to " + most + " circles, " + (tries / 500f).ToString("0.0") + " on average");
+        Check(puzzled == 500 && rightFirst == 0, "it never understands a new trick the first time");
+        Check(fewest >= 3 && most <= 40 && tries / 500f > 5 && tries / 500f < 15, "it learns with practice");
+        Check(forgets == 0, "a learned trick is saved in the soul and remembered once");
+        Check(knownGood > 430 && knownGood < 500, "it does a trick it knows almost every time");
+
+        bool Draws(Func<float, (float x, float y)> line, float seconds, int points)
+        {
+            var gesture = new CircleGesture();
+            bool found = false;
+            for (int i = 0; i <= points; i++) { var p = line(i / (float)points); found |= gesture.Add(p.x, p.y, seconds * i / points); }
+            return found;
+        }
+        const float Round = 2f * MathF.PI;
+        Check(Draws(u => (0.4f * MathF.Cos(u * Round), 0.4f * MathF.Sin(u * Round)), 1f, 40) && Draws(u => (0.3f - 0.4f * MathF.Cos(u * Round), 0.4f * MathF.Sin(u * Round)), 0.5f, 15), "a circle is seen in both directions, also a fast one");
+        var shake = new Random(4);
+        Check(Draws(u => (0.5f * MathF.Cos(u * Round) + 0.03f * (float)shake.NextDouble(), 0.3f * MathF.Sin(u * Round) + 0.03f * (float)shake.NextDouble()), 1.5f, 60), "a bad circle is seen too");
+        Check(!Draws(u => (2f * u - 1f, 0.1f * MathF.Sin(u * 9f)), 1f, 60) && !Draws(u => (0.6f * MathF.Sin(u * Round * 2f), 0.02f * u), 1.5f, 80), "a line, or going from side to side, is not a circle");
+        Check(!Draws(u => (0.4f * MathF.Cos(u * Round * 0.6f), 0.4f * MathF.Sin(u * Round * 0.6f)), 1f, 40) && !Draws(u => (0.4f * MathF.Cos(u * Round), 0.4f * MathF.Sin(u * Round)), 8f, 100)
+              && !Draws(u => (0.08f * MathF.Cos(u * Round), 0.08f * MathF.Sin(u * Round)), 1f, 40), "half a circle, a very slow one or a tiny one does not count");
 
         Console.WriteLine("Fight");
         Check(Fight.Beats(Move.Strike, Move.Smash) && Fight.Beats(Move.Smash, Move.Guard) && Fight.Beats(Move.Guard, Move.Strike)

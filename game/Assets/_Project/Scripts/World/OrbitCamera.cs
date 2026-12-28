@@ -6,7 +6,7 @@ namespace Bit.World
 {
     // The camera stands in the middle of the wall's sphere and looks around, always with a very slow movement.
     // It follows the character softly: it only turns when the character gets near the side, so it is not always centered.
-    // Drag (mouse, or two fingers because one moves the light) to look anywhere. The light held at the side of a phone turns it too.
+    // Drag (mouse or finger, or two fingers while the light is on because one moves it) to look anywhere. The light held at the side of a phone turns it too.
     // Then it stops following until Center is called (the button at home).
     // It never moves the camera itself: it gives DepthParallax the rest pose, so both effects add up.
     // VoidSetup adds it to the Main Camera, so no setup is needed.
@@ -164,7 +164,7 @@ namespace Bit.World
         Vector2 ReadDrag()
         {
             var pointer = Pointer.current; // mouse or touch, whichever was used last
-            bool touch = pointer is Touchscreen;
+            bool touch = pointer is Touchscreen && Flashlight.Lit; // then one finger is for the light
             if (pointer == null || !pointer.press.isPressed || touch && Flashlight.Fingers < 2) { dragging = twoFingers = false; return Vector2.zero; }
 
             Vector2 p = pointer.position.ReadValue();

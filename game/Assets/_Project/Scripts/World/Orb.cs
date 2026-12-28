@@ -27,14 +27,20 @@ namespace Bit.World
         [Tooltip("A press that moves more than this part of the screen height is a drag, not a tap.")]
         [SerializeField] float maxTapMove = 0.02f;
 
+        static Orb instance;
+
         GlyphRenderer glyphs;
         Vector3 home;
         Vector2 pressPosition;
         bool pressed;
         float flash;
 
+        // True if a tap here (screen pixels, y up) is on the orb.
+        public static bool Covers(Vector2 p) => instance != null && instance.IsOver(p);
+
         void Start()
         {
+            instance = this;
             home = transform.localPosition;
             glyphs = GetComponent<GlyphRenderer>();
             glyphs.SetLook(color, hueVariation: 0.03f, fadeNear: 20f, fadeFar: 45f, drift: 0f, flipRate: 0.6f);

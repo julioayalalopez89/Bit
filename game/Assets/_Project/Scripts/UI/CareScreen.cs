@@ -42,8 +42,14 @@ namespace Bit.UI
 
         static Rect CenterButton => new Rect(GameUi.Left + GameUi.Width - GameUi.Unit * 3f, ButtonsTop - GameUi.Unit * 2f, GameUi.Unit * 3f, GameUi.Unit * 0.9f);
 
+        static Rect LightButton => new Rect(GameUi.Left, CenterButton.y, CenterButton.width, CenterButton.height);
+
         // True if a press here (screen pixels, y up) belongs to the buttons, not to the camera or the orb.
-        public static bool Covers(Vector2 p) => GameScreen.Current == Screens.Home && (Screen.height - p.y >= ButtonsTop || CenterButton.Contains(new Vector2(p.x, Screen.height - p.y)));
+        public static bool Covers(Vector2 p)
+        {
+            p.y = Screen.height - p.y;
+            return GameScreen.Current == Screens.Home && (p.y >= ButtonsTop || CenterButton.Contains(p) || LightButton.Contains(p));
+        }
 
         void Awake()
         {
@@ -184,7 +190,8 @@ namespace Bit.UI
             if (!GameUi.PointerDown(out Vector2 p)) return;
             bool asks = FeedButton.Contains(p) || PlayButton.Contains(p) || FightButton.Contains(p);
             if (CenterButton.Contains(p) || asks && !OrbitCamera.SeesCharacter) OrbitCamera.Center(); // so the player sees what it answers
-            if (FeedButton.Contains(p)) Feed();
+            if (LightButton.Contains(p)) Flashlight.Toggle();
+            else if (FeedButton.Contains(p)) Feed();
             else if (EditButton.Contains(p)) Leave(Screens.Edit);
             else if (PlayButton.Contains(p))
             {
@@ -256,6 +263,7 @@ namespace Bit.UI
 
             string center = OrbitCamera.SeesCharacter ? "Center" : OrbitCamera.CharacterSide < 0f ? "<  Center" : "Center  >";
             GameUi.Button(CenterButton, center, null, color, on: !OrbitCamera.SeesCharacter);
+            GameUi.Button(LightButton, "Light", null, color, on: Flashlight.Lit);
             GameUi.Button(FeedButton, "Feed", "offer it food", color);
             GameUi.Button(PlayButton, "Play", "catch falling bits", color);
             GameUi.Button(FightButton, "Fight", "win more bits", color);

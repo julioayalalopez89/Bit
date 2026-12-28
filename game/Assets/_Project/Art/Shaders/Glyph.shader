@@ -55,14 +55,14 @@ Shader "Bit/Glyph"
 
             // The player sees like with a flashlight, set by DataField.cs: where the light starts to fade, where it is dark
             // (1 = the nearest side of the screen).
-            // zw: big falling digits as near as z keep _LeastLight there, and the ones farther than w keep nothing. x and y 0 = no flashlight.
+            // zw: big digits behind the wall as near as z keep _LeastLight there, and the ones farther than w keep nothing. x and y 0 = no flashlight.
             float4 _BitBeam;
 
             struct Attributes
             {
                 float4 positionOS : POSITION;  // glyph center (same for all 4 corners)
                 float4 data0 : TEXCOORD0;      // corner.x, corner.y, size, glyph (0/1)
-                float4 data1 : TEXCOORD1;      // brightness, phase, flicker, fall (0 = normal, 1..2 = place in a rain column, 3..4 = rain passing through a body, 5..6 = the glyph itself falls)
+                float4 data1 : TEXCOORD1;      // brightness, phase, flicker, fall (0 = normal, 1..2 = place in a rain column, 3..4 = rain passing through a body)
             };
 
             struct Varyings
@@ -91,12 +91,6 @@ Shader "Bit/Glyph"
                     sin(t * 0.13 + p),
                     sin(t * 0.11 + p * 1.7),
                     cos(t * 0.09 + p * 2.3));
-
-                // Big digits far behind the wall fall from 1.8 times their distance above to the same below (DataField.FarHeight).
-                float falls = step(4.5, v.data1.w);
-                float place = frac(v.data1.w + t * flicker);
-                local.y += falls * (1.0 - 2.0 * place) * 1.8 * length(v.positionOS.xz);
-                brightness *= lerp(1.0, saturate((1.0 - abs(1.0 - 2.0 * place)) * 8.0), falls); // so nothing appears suddenly
 
                 float3 center = TransformObjectToWorld(local);
 
@@ -158,7 +152,7 @@ Shader "Bit/Glyph"
                     float2 fromMiddle = onScreen.xy / max(0.01, onScreen.w) * _ScreenParams.xy / min(_ScreenParams.x, _ScreenParams.y);
                     float light = 1.0 - smoothstep(_BitBeam.x, _BitBeam.y, length(fromMiddle));
                     float nearest = saturate((_BitBeam.w - length(v.positionOS.xz)) / max(0.01, _BitBeam.w - _BitBeam.z));
-                    brightness *= max(light, _LeastLight * lerp(1.0, nearest, falls));
+                    brightness *= max(light, _LeastLight * (_Sphere > 0.0 ? 1.0 : nearest));
                 }
 
                 Varyings o;

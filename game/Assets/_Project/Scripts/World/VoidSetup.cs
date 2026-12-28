@@ -32,7 +32,7 @@ namespace Bit.World
             }
 
             if (Object.FindAnyObjectByType<CareScreen>() == null)
-                new GameObject("GameScreens", typeof(CareScreen), typeof(PlayScreen), typeof(FightScreen), typeof(EditScreen));
+                new GameObject("GameScreens", typeof(CareScreen), typeof(PlayScreen), typeof(FightScreen), typeof(EditScreen), typeof(MapScreen));
 
             if (Object.FindAnyObjectByType<Flashlight>() == null)
                 new GameObject("Flashlight", typeof(Flashlight));

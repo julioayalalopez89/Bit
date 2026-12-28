@@ -18,6 +18,9 @@
     <Compile Include="../../game/Assets/_Project/Scripts/Soul/CareRules.cs" />
     <Compile Include="../../game/Assets/_Project/Scripts/Soul/CareFeelings.cs" />
     <Compile Include="../../game/Assets/_Project/Scripts/Soul/TrickRules.cs" />
+    <Compile Include="../../game/Assets/_Project/Scripts/Soul/AbilityMap.cs" />
+    <Compile Include="../../game/Assets/_Project/Scripts/Soul/Riddle.cs" />
+    <Compile Include="../../game/Assets/_Project/Scripts/World/LineGesture.cs" />
     <Compile Include="../../game/Assets/_Project/Scripts/Battle/Battle.cs" />
     <Compile Include="../../game/Assets/_Project/Scripts/World/CircleGesture.cs" />
   </ItemGroup>

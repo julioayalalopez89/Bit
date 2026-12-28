@@ -76,6 +76,7 @@ namespace Bit.Soul
                 paceLeft -= sinceNeeds;
                 if (paceLeft <= 0f) CareFeelings.NextPace(rng, out energyPace, out moodPace, out paceLeft);
                 CareRules.PassTime(Soul, sinceNeeds, energyPace, moodPace);
+                Learned(AbilityMap.PassTime(Soul, sinceNeeds, DateTime.UtcNow));
                 sinceNeeds = 0f;
             }
 
@@ -126,8 +127,27 @@ namespace Bit.Soul
         public TrickTry Practice(string trick, out bool learned)
         {
             var result = TrickRules.Practice(Soul, trick, rng, DateTime.UtcNow, out learned);
-            Save(forceBackup: learned);
+            if (learned) Learned(AbilityMap.Find(trick));
+            else Save();
             return result;
+        }
+
+        // The last ability it learned, until the player has seen it on the map.
+        public Ability NewAbility { get; private set; }
+        public void SeenAbilities() => NewAbility = null;
+
+        public bool SolveRiddles(Ability ability, int solved)
+        {
+            if (!AbilityMap.SolveRiddles(Soul, ability, solved, DateTime.UtcNow)) return false;
+            Save(forceBackup: true);
+            return true;
+        }
+
+        void Learned(Ability ability)
+        {
+            if (ability == null) return;
+            NewAbility = ability;
+            Save(forceBackup: true);
         }
 
         bool Saved(bool changed)

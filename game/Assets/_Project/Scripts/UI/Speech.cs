@@ -48,6 +48,8 @@ namespace Bit.UI
             builtFor = 0f;
         }
 
+        public void Hush() => end = Mathf.Min(end, Time.time);
+
         void LateUpdate()
         {
             var cam = Camera.main;

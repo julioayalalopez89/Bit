@@ -23,6 +23,7 @@ namespace Bit.Battle
         public int TheirHealth { get; private set; }
         public Move Hint { get; private set; }
 
+        readonly double hintIsTrue;
         readonly Random rng;
         readonly float myPower, theirPower;
         Move plan;
@@ -30,9 +31,12 @@ namespace Bit.Battle
         public bool IsOver => MyHealth <= 0 || TheirHealth <= 0;
         public bool Won => TheirHealth <= 0; // if both fall, the player wins
 
-        // A happy character hits harder.
-        public Fight(int myBits, float myMood, int theirBits, Random rng)
+        // A happy character hits harder. One with a good instinct reads the plan better.
+        public const double GoodHintIsTrue = 0.75;
+
+        public Fight(int myBits, float myMood, int theirBits, Random rng, double hintIsTrue = HintIsTrue)
         {
+            this.hintIsTrue = hintIsTrue;
             this.rng = rng;
             MyHealth = MyMaxHealth = HealthFor(myBits);
             TheirHealth = TheirMaxHealth = HealthFor(theirBits);
@@ -75,7 +79,7 @@ namespace Bit.Battle
         void Prepare()
         {
             plan = (Move)rng.Next(3);
-            Hint = rng.NextDouble() < HintIsTrue ? plan : (Move)(((int)plan + 1 + rng.Next(2)) % 3);
+            Hint = rng.NextDouble() < hintIsTrue ? plan : (Move)(((int)plan + 1 + rng.Next(2)) % 3);
         }
     }
 }

@@ -149,6 +149,28 @@ namespace Bit.Creature
             return turns * TurnSeconds + (dizzy ? DizzySeconds : 0f);
         }
 
+        // One jump, this many times as high as usual. It turns over in the air this many times. Returns the seconds it takes.
+        public float Leap(float power, float turns)
+        {
+            Action = CharacterAction.Jump;
+            actionTime = 0f;
+            leapPower = power;
+            leapTurns = turns;
+            return jumpSeconds;
+        }
+
+        float leapPower = 1f, leapTurns;
+
+        const float TakeOff = 0.25f, Landing = 0.75f; // parts of a jump
+
+        // How high the middle of the body is now and how far it has turned over (0..1), if it is in the air.
+        float InTheAir(float time, out float part)
+        {
+            float c = Mathf.Repeat(time / Mathf.Max(0.1f, jumpSeconds), 1f);
+            part = Mathf.Clamp01((c - TakeOff) / (Landing - TakeOff));
+            return 4f * part * (1f - part) * jumpHeight;
+        }
+
         const float TurnSeconds = 0.8f, DizzySeconds = 0.8f;
         float spinStart, spinTurns; // 0 turns = it does not spin
         bool spinDizzy;
@@ -230,6 +252,8 @@ namespace Bit.Creature
                 if (value == action) return;
                 action = value;
                 actionTime = 0f;
+                leapPower = 1f;
+                leapTurns = 0f;
                 ChoosePicture();
                 BuildFrames();
                 StartMorph();
@@ -345,7 +369,19 @@ namespace Bit.Creature
 
             SpinNow(out float side, out float lean);
             Quaternion leaning = Quaternion.Euler(0f, 0f, lean);
-            Vector3 feet = new Vector3(0f, ground, 0f);
+            Vector3 pivot = new Vector3(0f, ground, 0f);
+            float higher = 0f; // than a usual jump
+            if (action == CharacterAction.Jump)
+            {
+                float air = InTheAir(time, out float part);
+                higher = air * (leapPower - 1f);
+                if (leapTurns > 0f && part > 0f && part < 1f)
+                {
+                    lean = -360f * leapTurns * Mathf.SmoothStep(0f, 1f, part) * Mathf.Sign(facing);
+                    leaning = Quaternion.Euler(0f, 0f, lean);
+                    pivot = new Vector3(0f, air + higher, 0f);
+                }
+            }
 
             float t = Mathf.SmoothStep(0f, 1f, (Time.time - morphStart) / Mathf.Max(0.01f, morphSeconds));
             bool asleep = action == CharacterAction.Sleep;
@@ -366,7 +402,8 @@ namespace Bit.Creature
                 now[i] = source[i].glyph;
                 Vector3 p = frames != null ? now[i].position : Pose(source[i], time);
                 p.x = p.x * facing * side + walkX;
-                if (lean != 0f) p = feet + leaning * (p - feet);
+                p.y += higher;
+                if (lean != 0f) p = pivot + leaning * (p - pivot);
                 now[i].position = i < morphFrom.Length ? Vector3.Lerp(morphFrom[i], p, t) : p;
                 if (source[i].part == 'o' && eyeClosed) now[i].brightness = 0.9f;
                 if (asleep) now[i].brightness *= 0.6f;
@@ -495,18 +532,17 @@ namespace Bit.Creature
                 case CharacterAction.Jump:
                 {
                     float c = Mathf.Repeat(time / Mathf.Max(0.1f, jumpSeconds), 1f);
-                    const float takeOff = 0.25f, landing = 0.75f;
-                    if (c > takeOff && c < landing)
+                    if (c > TakeOff && c < Landing)
                     {
-                        float u = (c - takeOff) / (landing - takeOff);
+                        float u = (c - TakeOff) / (Landing - TakeOff);
                         if (leg) p.y = Mathf.Lerp(p.y, hip, 0.5f * Mathf.Sin(u * Mathf.PI));
                         p.y += 4f * u * (1f - u) * jumpHeight;
                     }
                     else
                     {
                         // Bends down before the jump and after it.
-                        float bend = c <= takeOff ? Mathf.Sin(c / takeOff * Mathf.PI)
-                            : Mathf.Sin((c - landing) / (1f - landing) * Mathf.PI) * 0.7f;
+                        float bend = c <= TakeOff ? Mathf.Sin(c / TakeOff * Mathf.PI)
+                            : Mathf.Sin((c - Landing) / (1f - Landing) * Mathf.PI) * 0.7f;
                         p.y = ground + (p.y - ground) * (1f - 0.22f * bend);
                     }
                     break;

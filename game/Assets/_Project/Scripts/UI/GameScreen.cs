@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Bit.UI
 {
-    public enum Screens { Home, Play, Fight, Edit }
+    public enum Screens { Home, Play, Fight, Edit, Map }
 
     // Which screen the game is on. The orb and the camera only listen to the player at home.
     public static class GameScreen

@@ -57,7 +57,7 @@ Bit is born in a **void**: no floor, no room, nothing ordinary. Only the floatin
 ## Teaching mechanics
 1. **Naming:** click something, type a word. Repetition makes the association stronger. First lessons: the orb and Bit itself.
 2. **Praise / Correct:** two buttons that adjust behavior weights and traits.
-3. **Tricks:** the player draws a shape with the light and the animal tries a trick. It fails at first and learns with practice. A circle = a spin; more shapes later.
+3. **Tricks:** the player draws a shape with the light and the animal tries a trick. It fails at first and learns with practice. A circle = a spin, a line up = a high jump, shaking = a flip. The map of abilities shows what it can learn by practice, with time together and by solving riddles.
 4. **It asks:** when curiosity is high, it points at an unknown thing and shows `?`.
 5. **Quizzes (puzzle element):** it tests itself; later it gives the player simple logic puzzles.
 

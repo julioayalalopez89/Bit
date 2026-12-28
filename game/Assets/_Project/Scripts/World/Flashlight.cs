@@ -4,6 +4,9 @@ using UnityEngine.InputSystem;
 
 namespace Bit.World
 {
+    // What the player draws with the light. Each one asks for a trick (see CareLight.cs).
+    public enum LightSign { None, Circle, Up, Shake }
+
     // The player's light. It is off until the player turns it on at home, with the Light button or a quick click or tap on
     // the world, and the same turns it off. Then it follows the mouse, or one finger on a phone, and the character reacts
     // to it (see CareScreen.WithLight). When it is off or over the buttons, it is in the middle of the screen.
@@ -29,8 +32,9 @@ namespace Bit.World
         // -1 or 1 while a finger holds it at the left or right side of the screen, so the camera turns there.
         public static float Edge { get; private set; }
 
-        static bool circle;
-        readonly CircleGesture gesture = new CircleGesture();
+        static LightSign sign;
+        readonly CircleGesture circles = new CircleGesture();
+        readonly LineGesture lines = new LineGesture();
         Vector2 last;
         Vector2 pressedAt;
         bool held, tap; // held: the press started in a free place. tap: it can still be a tap
@@ -38,11 +42,11 @@ namespace Bit.World
 
         public static void Toggle() => Lit = !Lit;
 
-        // True once for each circle the player draws.
-        public static bool TakeCircle()
+        // Each sign the player draws, once.
+        public static LightSign TakeSign()
         {
-            bool was = circle;
-            circle = false;
+            var was = sign;
+            sign = LightSign.None;
             return was;
         }
 
@@ -61,14 +65,15 @@ namespace Bit.World
 
         void OnDestroy()
         {
-            Lit = On = circle = false;
+            Lit = On = false;
+            sign = LightSign.None;
             At = Vector2.zero;
             Core = Edge = 0f;
         }
 
         void Update()
         {
-            circle = false;
+            sign = LightSign.None;
             var cam = Camera.main;
             var pointer = Pointer.current;
             if (cam == null) return;
@@ -108,8 +113,19 @@ namespace Bit.World
             Edge = edgeTime > EdgeSeconds ? Mathf.Sign(side) : 0f;
 
             // With the mouse button down the player turns the camera.
-            if (On && (touch || !pressed)) circle = gesture.Add(to.x, to.y, Time.time);
-            else gesture.Clear();
+            if (On && (touch || !pressed))
+            {
+                lines.Add(to.x, to.y, Time.time, out bool up, out bool shake);
+                bool circle = circles.Add(to.x, to.y, Time.time);
+                sign = circle ? LightSign.Circle : up ? LightSign.Up : shake ? LightSign.Shake : LightSign.None;
+                if (circle) lines.Clear();
+                else if (sign != LightSign.None) circles.Clear();
+            }
+            else
+            {
+                circles.Clear();
+                lines.Clear();
+            }
         }
     }
 }

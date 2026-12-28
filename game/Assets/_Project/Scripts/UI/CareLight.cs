@@ -6,7 +6,8 @@ using UnityEngine;
 namespace Bit.UI
 {
     // Playing at home without buttons: the character chases the player's light, hides from it or does not care (see
-    // CareFeelings.NextLightMood), and a circle drawn with the light asks it to spin (see TrickRules).
+    // CareFeelings.NextLightMood), and what the player draws with the light asks for a trick (see
+    // TrickRules). Also what it does with the other abilities it learned (see AbilityMap).
     public partial class CareScreen
     {
         const float ChaseSpeed = 3.4f, HideSpeed = 3.8f;
@@ -25,7 +26,8 @@ namespace Bit.UI
         bool WithLight(SoulKeeper keeper)
         {
             float now = Time.time;
-            bool asked = Flashlight.TakeCircle() && OrbitCamera.SeesCharacter && now >= busyUntil;
+            string asked = TrickOf(Flashlight.TakeSign());
+            if (asked != null && (now < busyUntil || !OrbitCamera.SeesCharacter || !AbilityMap.IsOpen(keeper.Soul, asked))) asked = null;
             if (trickUntil > 0f)
             {
                 if (now < trickUntil) { DoTrick(now); return true; }
@@ -33,7 +35,7 @@ namespace Bit.UI
                 character.Action = CharacterAction.Idle;
                 actUntil = now + 2f;
             }
-            if (asked) { Practice(keeper, now); return true; }
+            if (asked != null) { Practice(keeper, asked, now); return true; }
 
             if (!Flashlight.On)
             {
@@ -110,38 +112,110 @@ namespace Bit.UI
             if (Mathf.Abs(way.x) > 0.3f) character.LooksLeft = way.x < 0f;
         }
 
-        // The player drew a circle.
-        void Practice(SoulKeeper keeper, float now)
+        static string TrickOf(LightSign sign)
         {
-            if (CareRules.IsTired(keeper.Soul) || !CareFeelings.Wants(keeper.Soul, rng)) { Refuse("Not now"); return; }
-            bool knew = TrickRules.Knows(keeper.Soul, TrickRules.Spin);
-            switch (keeper.Practice(TrickRules.Spin, out bool learned))
+            switch (sign)
             {
-                case TrickTry.Puzzled: StartTrick(now, 0.5f, false, "Huh?"); break;
-                case TrickTry.Fails: StartTrick(now, 0.5f, true, "Oops!"); break;
-                case TrickTry.Almost: StartTrick(now, 1.5f, true, "Almost!"); break;
-                default: StartTrick(now, 2f, false, learned ? "I can spin!" : knew ? "Wow!" : "Yes!"); break;
+                case LightSign.Circle: return AbilityMap.Spin;
+                case LightSign.Up: return AbilityMap.HighJump;
+                case LightSign.Shake: return AbilityMap.Flip;
+                default: return null;
             }
         }
 
-        // At a quiet moment it may do a trick it knows, without being asked.
+        // The player asked for a trick.
+        void Practice(SoulKeeper keeper, string trick, float now)
+        {
+            if (CareRules.IsTired(keeper.Soul) || !CareFeelings.Wants(keeper.Soul, rng)) { Refuse("Not now"); return; }
+            bool knew = TrickRules.Knows(keeper.Soul, trick);
+            var result = keeper.Practice(trick, out bool learned);
+            StartTrick(now, trick, result, learned ? "I can " + AbilityMap.Find(trick).Name + "!"
+                : result == TrickTry.Puzzled ? "Huh?" : result == TrickTry.Fails ? "Oops!" : result == TrickTry.Almost ? "Almost!" : knew ? "Wow!" : "Yes!");
+        }
+
+        // At a quiet moment it may do something it has learned, without being asked.
         bool ShowsOff(SoulKeeper keeper)
         {
-            if (!TrickRules.ShowsOff(keeper.Soul, TrickRules.Spin, rng)) return false;
-            StartTrick(Time.time, 2f, false, null);
+            if (TrickRules.Knows(keeper.Soul, AbilityMap.Count) && rng.NextDouble() < 0.1)
+            {
+                Do(Act.Call, 1.5f);
+                Say("I have " + keeper.Soul.Bits + (keeper.Soul.Bits == 1 ? " bit" : " bits"));
+                return true;
+            }
+            string trick = TrickRules.ShowsOff(keeper.Soul, rng);
+            if (trick == null) return false;
+            StartTrick(Time.time, trick, TrickTry.Does, null);
             return true;
         }
 
-        void StartTrick(float now, float turns, bool falls, string says)
+        void StartTrick(float now, string trick, TrickTry result, string says)
         {
-            reacts = false;
-            float seconds = character.Spin(turns, falls);
+            reacts = returns = false;
+            speech.Hush();
+            bool falls = result == TrickTry.Fails || result == TrickTry.Almost;
+            float seconds = Perform(trick, result, falls);
             fallAt = falls ? now + seconds : -1f;
             sayAt = now + seconds;
             words = says;
             trickUntil = now + seconds + (falls ? LieSeconds : 0.3f);
-            boredUntil = trickUntil + 5f; // it waits for the next circle instead of chasing the light
+            boredUntil = trickUntil + 5f; // it waits for the next sign instead of chasing the light
         }
+
+        // Returns the seconds it takes.
+        float Perform(string trick, TrickTry result, bool falls)
+        {
+            bool does = result == TrickTry.Does, almost = result == TrickTry.Almost;
+            if (result == TrickTry.Puzzled) return character.Spin(0.5f, false); // it looks around
+            if (trick == AbilityMap.HighJump) return character.Leap(does ? 2.2f : almost ? 1.5f : 0.4f, 0f);
+            if (trick == AbilityMap.Flip) return character.Leap(does ? 1.5f : 1f, does ? 1f : almost ? 0.6f : 0.2f);
+            return character.Spin(does ? 2f : almost ? 1.5f : 0.5f, falls);
+        }
+
+        bool greeted;
+        float greetAt, lostSince;
+        bool returns;
+
+        // Once, when the player opens the game.
+        void Greet(SoulKeeper keeper)
+        {
+            if (greeted) return;
+            if (greetAt <= 0f) greetAt = Time.time + 1.5f;
+            if (Time.time < greetAt) return;
+            greeted = true;
+            if (!TrickRules.Knows(keeper.Soul, AbilityMap.Hello)) return;
+            OrbitCamera.Center();
+            Do(Act.Call, 1.5f);
+            Say("Hello!");
+        }
+
+        // A loyal one runs to where the player looks when they have lost it. Returns true while it comes.
+        bool ComesBack(SoulKeeper keeper)
+        {
+            float now = Time.time;
+            if (Flashlight.Lit || CareRules.IsTired(keeper.Soul) || !TrickRules.Knows(keeper.Soul, AbilityMap.Loyal))
+            {
+                lostSince = 0f;
+                returns = false;
+                return false;
+            }
+            if (!returns)
+            {
+                if (OrbitCamera.SeesCharacter) lostSince = 0f;
+                else if (lostSince <= 0f) lostSince = now;
+                returns = lostSince > 0f && now >= lostSince + LostSeconds;
+                if (!returns) return false;
+            }
+
+            Vector2 way = new Vector2(WallSphere.Wrap(OrbitCamera.LooksAt.x - spot.x), Mathf.Clamp(OrbitCamera.LooksAt.y, Lowest, Highest) - spot.y);
+            if (way.magnitude > 1f) { Run(way, ChaseSpeed); return true; }
+            returns = false;
+            lostSince = 0f;
+            Wait(way);
+            actUntil = now + 5f; // it stays with the player for a moment
+            return true;
+        }
+
+        const float LostSeconds = 4f;
 
         void DoTrick(float now)
         {

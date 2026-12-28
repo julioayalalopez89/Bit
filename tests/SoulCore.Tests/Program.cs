@@ -176,15 +176,15 @@ static class Program
             bool learned = false;
             while (!learned && n < 200)
             {
-                var result = TrickRules.Practice(one, TrickRules.Spin, chance, t0, out learned);
+                var result = TrickRules.Practice(one, AbilityMap.Spin, chance, t0, out learned);
                 if (n == 0) { if (result == TrickTry.Puzzled) puzzled++; if (result == TrickTry.Does) rightFirst++; }
                 n++;
             }
             fewest = Math.Min(fewest, n);
             most = Math.Max(most, n);
             tries += n;
-            if (!TrickRules.Knows(SoulStore.FromJson(SoulStore.ToJson(one)), TrickRules.Spin) || one.Memories.Count(m => m.Event == "learned_trick") != 1) forgets++;
-            if (TrickRules.Practice(one, TrickRules.Spin, chance, t0, out learned) == TrickTry.Does && !learned) knownGood++;
+            if (!TrickRules.Knows(SoulStore.FromJson(SoulStore.ToJson(one)), AbilityMap.Spin) || one.Memories.Count(m => m.Event == "learned_trick") != 1) forgets++;
+            if (TrickRules.Practice(one, AbilityMap.Spin, chance, t0, out learned) == TrickTry.Does && !learned) knownGood++;
         }
         Console.WriteLine("       learns to spin with " + fewest + " to " + most + " circles, " + (tries / 500f).ToString("0.0") + " on average");
         Check(puzzled == 500 && rightFirst == 0, "it never understands a new trick the first time");
@@ -206,6 +206,78 @@ static class Program
         Check(!Draws(u => (2f * u - 1f, 0.1f * MathF.Sin(u * 9f)), 1f, 60) && !Draws(u => (0.6f * MathF.Sin(u * Round * 2f), 0.02f * u), 1.5f, 80), "a line, or going from side to side, is not a circle");
         Check(!Draws(u => (0.4f * MathF.Cos(u * Round * 0.6f), 0.4f * MathF.Sin(u * Round * 0.6f)), 1f, 40) && !Draws(u => (0.4f * MathF.Cos(u * Round), 0.4f * MathF.Sin(u * Round)), 8f, 100)
               && !Draws(u => (0.08f * MathF.Cos(u * Round), 0.08f * MathF.Sin(u * Round)), 1f, 40), "half a circle, a very slow one or a tiny one does not count");
+
+        (bool up, bool shake, bool circle) Signs(Func<float, (float x, float y)> line, float seconds, int points)
+        {
+            var lines = new LineGesture();
+            var circles = new CircleGesture();
+            bool up = false, shake = false, circle = false;
+            for (int i = 0; i <= points + 30; i++) // then it stays still for a moment
+            {
+                var p = line(Math.Min(1f, i / (float)points));
+                lines.Add(p.x, p.y, seconds * i / points, out bool u, out bool s);
+                up |= u;
+                shake |= s;
+                circle |= circles.Add(p.x, p.y, seconds * i / points);
+            }
+            return (up, shake, circle);
+        }
+        Check(Signs(u => (0.05f * u, 0.9f * u - 0.4f), 0.4f, 24) == (true, false, false), "a line up is seen, and nothing else");
+        Check(Signs(u => (0.4f * MathF.Sin(u * Round * 2.7f), 0.05f * u), 1.2f, 72) == (false, true, false), "shaking from side to side is seen, and nothing else");
+        Check(Signs(u => (0.45f * MathF.Cos(u * Round), 0.45f * MathF.Sin(u * Round)), 0.9f, 54) == (false, false, true), "a circle is not a line or shaking");
+        Check(Signs(u => (0.9f * u, 0.3f * u), 0.4f, 24) == (false, false, false) && Signs(u => (0f, 0.4f - 0.9f * u), 0.4f, 24) == (false, false, false), "a line to the side or down is nothing");
+
+        Console.WriteLine("Map of abilities");
+        var student = SoulRules.CreateNew("Bit", t0);
+        Check(AbilityMap.All.All(a => a.Needs == null || AbilityMap.Find(a.Needs) != null) && AbilityMap.All.Select(a => a.Id).Distinct().Count() == AbilityMap.All.Length, "the map has no broken ways");
+        Check(AbilityMap.All.Count(a => AbilityMap.StateOf(student, a) == AbilityState.Open) == 3, "at the start one ability of each path is open");
+        Ability got = null;
+        double together = 0;
+        while (got == null && together < 7200) { got = AbilityMap.PassTime(student, 1, t0); together++; }
+        Check(got?.Id == AbilityMap.Hello && Math.Abs(together - 540) < 15, "it learns to say hello after 9 minutes together, second by second");
+        for (int i = 0; i < 5 * 3600; i++) AbilityMap.PassTime(student, 1, t0);
+        Check(TrickRules.Knows(student, AbilityMap.Loyal) && TrickRules.Knows(student, AbilityMap.Endurance), "time together teaches the whole path");
+        student.Needs.Energy = 1f;
+        CareRules.PassTime(student, 4 * 3600);
+        Check(Math.Abs(student.Needs.Energy - 2f / 3f) < 0.001f, "with endurance its energy lasts 50% longer");
+        Ability count = AbilityMap.Find(AbilityMap.Count), instinct = AbilityMap.Find(AbilityMap.Instinct);
+        Check(!AbilityMap.SolveRiddles(student, instinct, 9, t0) && !AbilityMap.SolveRiddles(student, count, 1, t0) && AbilityMap.SolveRiddles(student, count, 2, t0)
+              && AbilityMap.StateOf(student, instinct) == AbilityState.Open, "riddles open the next ability only in order and when enough are solved");
+        Check(TrickRules.Knows(SoulStore.FromJson(SoulStore.ToJson(student)), AbilityMap.Count), "what it learned is saved");
+        int Circles(bool clever)
+        {
+            int all = 0;
+            for (int seed = 0; seed < 300; seed++)
+            {
+                var one = SoulRules.CreateNew("Bit", t0);
+                if (clever) TrickRules.Learn(one, AbilityMap.Clever, t0);
+                var chance = new Random(seed);
+                bool learned = false;
+                while (!learned) { TrickRules.Practice(one, AbilityMap.Spin, chance, t0, out learned); all++; }
+            }
+            return all;
+        }
+        Check(Circles(true) < Circles(false) * 0.85, "a clever one learns tricks faster");
+        int trueHints = 0;
+        for (int i = 0; i < 4000; i++) { var f = new Fight(100, 0.5f, 100, new Random(i), Fight.GoodHintIsTrue); var hint = f.Hint; if (f.Play(Move.Guard).Theirs == hint) trueHints++; }
+        Check(trueHints > 2850 && trueHints < 3150, "with instinct the plan it reads is true 75% of the time");
+
+        Console.WriteLine("Riddles");
+        for (int level = 1; level <= 3; level++)
+            for (int kind = 0; kind < 3; kind++)
+            {
+                bool fine4 = true;
+                Riddle example = null;
+                var places = new int[4];
+                for (int seed = 0; seed < 3000; seed++)
+                {
+                    example = Riddle.Make(level, kind, new Random(seed));
+                    fine4 &= example.Answers.Length == 4 && example.Answers.Distinct().Count() == 4 && example.Right >= 0 && example.Right < 4;
+                    places[example.Right]++;
+                }
+                Console.WriteLine("       " + string.Join(" | ", example.Shown) + "   " + example.Question + "  " + string.Join(", ", example.Answers) + "  (" + example.Answers[example.Right] + ")");
+                Check(fine4 && places.All(n => n > 400), "level " + level + " kind " + (kind + 1) + ": four different answers, one is right, in any place");
+            }
 
         Console.WriteLine("Fight");
         Check(Fight.Beats(Move.Strike, Move.Smash) && Fight.Beats(Move.Smash, Move.Guard) && Fight.Beats(Move.Guard, Move.Strike)

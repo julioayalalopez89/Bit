@@ -39,7 +39,7 @@ One JSON file, `soul.json`. Any "body" (this game, RoboWar, the Raspberry Pi rob
 | `traits` | 0..1. Personality; changes slowly. |
 | `needs` | 0..1. Current state. |
 | `knowledge` | Word ↔ target associations. `target` is an object id (`orb`, `ball`, `self`...). A word is **known** when `strength >= 0.5`. |
-| `tricks` | What it can do when asked. Missing until it practices the first one. `skill` is 0..1 and grows with practice; `learnedOn` is missing while it is still learning. A program that does not know a trick ignores it. |
+| `tricks` | The abilities it has or is learning, by practice, time or riddles (`spin`, `high_jump`, `flip`, `hello`, `loyal`, `endurance`, `count`, `instinct`, `clever`). Missing until the first one starts. `skill` is 0..1 and grows with practice; `learnedOn` is missing while it is still learning. A program that does not know a trick ignores it. |
 | `behaviorWeights` | Action name → 0.05..1. Higher = more likely to be chosen. |
 | `memories` | Important events: `born`, `first_word`, `stage_up`, `player_absent`, `learned_trick`, ... |
 
@@ -48,6 +48,7 @@ One JSON file, `soul.json`. Any "body" (this game, RoboWar, the Raspberry Pi rob
 - Stages by known words: Nibble 5, Byte 20, Kilobyte 50 (+ at least 10 memories).
 - Praise: weight +0.1, mood +0.1. Correct: weight −0.1, mood −0.05.
 - Tricks: the first try never works. Each try adds about 12% of the missing `skill`, a good one more. The first good try from `skill` 0.6 on sets `learnedOn`.
+- Abilities learned with time: `skill` is the part of the time that has passed. With riddles: added when they are solved.
 - Away for 1+ days: a `player_absent` memory, mood drops (max −0.5).
 
 ## Storage

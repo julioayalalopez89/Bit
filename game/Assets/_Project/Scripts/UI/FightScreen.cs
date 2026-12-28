@@ -50,7 +50,7 @@ namespace Bit.UI
             Character.SameStep(mine, theirs);
             mine.Action = CharacterAction.Idle;
 
-            fight = new Fight(soul.Bits, soul.Needs.Mood, bits, rng);
+            fight = new Fight(soul.Bits, soul.Needs.Mood, bits, rng, TrickRules.Knows(soul, AbilityMap.Instinct) ? Fight.GoodHintIsTrue : Fight.HintIsTrue);
             shownMine = fight.MyHealth;
             shownTheirs = fight.TheirHealth;
             story = null;

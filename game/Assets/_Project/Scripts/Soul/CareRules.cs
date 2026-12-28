@@ -20,11 +20,14 @@ namespace Bit.Soul
         public const int CaughtPerBit = 4;
         public const int MostPlayBits = 5;
 
+        // One that learned endurance gets hungry slower.
+        static float Hunger(SoulData soul) => TrickRules.Knows(soul, AbilityMap.Endurance) ? 1f / 1.5f : 1f;
+
         // While the game is open.
         public static void PassTime(SoulData soul, double seconds, float energyPace = 1f, float moodPace = 1f)
         {
             float hours = (float)(Math.Max(0, seconds) / 3600);
-            soul.Needs.Energy = Clamp01(soul.Needs.Energy - energyPace * hours / HoursToEmpty);
+            soul.Needs.Energy = Clamp01(soul.Needs.Energy - energyPace * Hunger(soul) * hours / HoursToEmpty);
             soul.Needs.Mood = Clamp01(soul.Needs.Mood - moodPace * hours / (HoursToEmpty * 2f));
         }
 
@@ -33,7 +36,7 @@ namespace Bit.Soul
         {
             double hours = Math.Max(0, (nowUtc - soul.LastSeen).TotalHours);
             if (soul.Needs.Energy <= LowestAfterAbsence) return;
-            soul.Needs.Energy = Math.Max(LowestAfterAbsence, soul.Needs.Energy - (float)Math.Min(1, pace * hours / HoursToEmpty));
+            soul.Needs.Energy = Math.Max(LowestAfterAbsence, soul.Needs.Energy - (float)Math.Min(1, pace * Hunger(soul) * hours / HoursToEmpty));
         }
 
         public static bool IsFull(SoulData soul) => soul.Needs.Energy >= FullEnergy;

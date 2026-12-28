@@ -40,15 +40,17 @@ namespace Bit.UI
         static Rect FightButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 2, 4);
         static Rect EditButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 3, 4);
 
-        static Rect CenterButton => new Rect(GameUi.Left + GameUi.Width - GameUi.Unit * 3f, ButtonsTop - GameUi.Unit * 2f, GameUi.Unit * 3f, GameUi.Unit * 0.9f);
+        static Rect SmallButton(int i) => GameUi.Cell(ButtonsTop - GameUi.Unit * 2f, GameUi.Unit * 0.9f, i, 3);
+        static Rect MapButton => SmallButton(1);
+        static Rect CenterButton => SmallButton(2);
 
-        static Rect LightButton => new Rect(GameUi.Left, CenterButton.y, CenterButton.width, CenterButton.height);
+        static Rect LightButton => SmallButton(0);
 
         // True if a press here (screen pixels, y up) belongs to the buttons, not to the camera or the orb.
         public static bool Covers(Vector2 p)
         {
             p.y = Screen.height - p.y;
-            return GameScreen.Current == Screens.Home && (p.y >= ButtonsTop || CenterButton.Contains(p) || LightButton.Contains(p));
+            return GameScreen.Current == Screens.Home && (p.y >= ButtonsTop || CenterButton.Contains(p) || LightButton.Contains(p) || MapButton.Contains(p));
         }
 
         void Awake()
@@ -181,7 +183,8 @@ namespace Bit.UI
             Roam();
             if (BitTestBar.Active) return; // the test bar chooses the action
 
-            if (!WithLight(keeper) && Time.time >= actUntil && !ShowsOff(keeper))
+            Greet(keeper);
+            if (!WithLight(keeper) && !ComesBack(keeper) && Time.time >= actUntil && !ShowsOff(keeper))
             {
                 Act next = CareFeelings.NextAct(keeper.Soul, rng);
                 Do(next, CareFeelings.Seconds(next, rng));
@@ -191,6 +194,7 @@ namespace Bit.UI
             bool asks = FeedButton.Contains(p) || PlayButton.Contains(p) || FightButton.Contains(p);
             if (CenterButton.Contains(p) || asks && !OrbitCamera.SeesCharacter) OrbitCamera.Center(); // so the player sees what it answers
             if (LightButton.Contains(p)) Flashlight.Toggle();
+            else if (MapButton.Contains(p)) Leave(Screens.Map);
             else if (FeedButton.Contains(p)) Feed();
             else if (EditButton.Contains(p)) Leave(Screens.Edit);
             else if (PlayButton.Contains(p))
@@ -257,13 +261,14 @@ namespace Bit.UI
             {
                 GameUi.Bar(GameUi.Cell(y, u * 0.45f, 0, 3), "Energy", soul.Needs.Energy, EnergyColor);
                 GameUi.Bar(GameUi.Cell(y, u * 0.45f, 1, 3), "Mood", soul.Needs.Mood, MoodColor);
-                GameUi.Bar(GameUi.Cell(y, u * 0.45f, 2, 3), "Spin", TrickRules.Find(soul, TrickRules.Spin)?.Skill ?? 0f, EnergyColor);
+                GameUi.Bar(GameUi.Cell(y, u * 0.45f, 2, 3), "Spin", TrickRules.Find(soul, AbilityMap.Spin)?.Skill ?? 0f, EnergyColor);
                 return;
             }
 
             string center = OrbitCamera.SeesCharacter ? "Center" : OrbitCamera.CharacterSide < 0f ? "<  Center" : "Center  >";
             GameUi.Button(CenterButton, center, null, color, on: !OrbitCamera.SeesCharacter);
             GameUi.Button(LightButton, "Light", null, color, on: Flashlight.Lit);
+            GameUi.Button(MapButton, keeper.NewAbility != null ? "New!" : "Map", null, color, on: keeper.NewAbility != null);
             GameUi.Button(FeedButton, "Feed", "offer it food", color);
             GameUi.Button(PlayButton, "Play", "catch falling bits", color);
             GameUi.Button(FightButton, "Fight", "win more bits", color);

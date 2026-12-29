@@ -18,7 +18,6 @@ namespace Bit.UI
         bool onDesktop, mouseWasDown, held, dragged;
         Vector2 pressedAt, heldAt; // heldAt: from the mouse to its middle
         float fallSpeed, menuUntil;
-        GlyphRenderer rain;
 
         bool MenuOpen => Time.time < menuUntil;
 
@@ -76,7 +75,6 @@ namespace Bit.UI
             if (fallSpeed <= 0f && !dragged) spot.y = ground; // it can grow
 
             character.Place = (Vector3)spot - character.Home;
-            Rain();
         }
 
         // The mouse.
@@ -148,41 +146,6 @@ namespace Bit.UI
             float far = Between(2f, 8f);
             if (Mathf.Abs(spot.x + heading * far) > side) heading = spot.x > 0f ? -1f : 1f;
             target = new Vector2(Mathf.Clamp(spot.x + heading * far, -side, side), spot.y);
-        }
-
-        // It brings a small piece of its world: a few columns of the digital rain around it.
-        void Rain()
-        {
-            if (rain == null)
-            {
-                rain = new GameObject("Rain", typeof(GlyphRenderer)).GetComponent<GlyphRenderer>();
-                rain.OnSphere = true;
-                rain.SetLook(new Color(0.08f, 0.8f, 0.28f), hueVariation: 0f, fadeNear: 20f, fadeFar: 45f, drift: 0f, flipRate: DataField.FlipRate);
-            }
-            float step = character.Step;
-            if (step <= 0f) return;
-            Vector2 middle = character.transform.position, half = character.DrawnSize * 0.5f + new Vector2(0.9f, 1.4f);
-            var all = new System.Collections.Generic.List<GlyphInstance>();
-            for (int c = Mathf.CeilToInt((middle.x - half.x) / step); c * step < middle.x + half.x; c++)
-            {
-                if (c % 2 != 0) continue;
-                for (int r = Mathf.CeilToInt((middle.y - half.y) / step); r * step < middle.y + half.y; r++)
-                {
-                    Vector2 from = (new Vector2(c, r) * step - middle) / half;
-                    if (from.sqrMagnitude >= 1f) continue;
-                    all.Add(new GlyphInstance
-                    {
-                        position = new Vector3(c * step, r * step, 0f),
-                        size = step * 1.15f,
-                        glyph = DataField.DigitAt(c, r),
-                        brightness = 0.8f * (1f - from.sqrMagnitude),
-                        phase = DataField.PhaseAt(c, r),
-                        flicker = DataField.SpeedAt(c),
-                        fall = 1f + DataField.PlaceAt(c, r, step),
-                    });
-                }
-            }
-            rain.SetGlyphs(all.ToArray());
         }
 
         void DrawDesktop()

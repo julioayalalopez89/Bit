@@ -450,7 +450,8 @@ namespace Bit.Creature
                 all[i].glyph = DataField.DigitAt(c, r);
                 all[i].phase = DataField.PhaseAt(c, r);
                 all[i].flicker = DataField.SpeedAt(c);
-                all[i].fall = 3f + DataField.LightAt(c, r, step); // the light of the wall also goes through it
+                // The light of the wall also goes through it. On the Windows desktop there is no wall: 4 = the light is gone.
+                all[i].fall = DesktopWindow.On ? 4f : 3f + DataField.LightAt(c, r, step);
             }
             return all;
         }

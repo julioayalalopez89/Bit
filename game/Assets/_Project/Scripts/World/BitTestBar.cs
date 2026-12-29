@@ -6,12 +6,12 @@ using UnityEngine.InputSystem;
 namespace Bit.World
 {
     // Test tool, opened with the "Test" button at the top right: a bar at the bottom of the screen to show the character with more or fewer bits,
-    // a button for each action, and one to choose the form again.
+    // a button for each action, one to choose the form again and one to see the story of the start again.
     // It only changes what is drawn, until the next real bit arrives. The soul is never touched or saved from here.
     // VoidSetup creates it in the editor and in development builds only.
     public class BitTestBar : MonoBehaviour
     {
-        const int Rows = 3;     // 0 = bits bar, 1 = action buttons, 2 = form button
+        const int Rows = 3;     // 0 = bits bar, 1 = action buttons, 2 = form and story buttons
         static readonly CharacterAction[] Actions = (CharacterAction[])System.Enum.GetValues(typeof(CharacterAction));
         static bool active;
 
@@ -59,7 +59,13 @@ namespace Bit.World
                 for (int i = 0; i < Actions.Length; i++)
                     if (character != null && Button(1, i, Actions.Length).Contains(p)) character.Action = Actions[i];
 
-                if (Button(2, 0, 1).Contains(p)) FormPicker.Open();
+                if (Button(2, 0, 2).Contains(p)) FormPicker.Open();
+                if (Button(2, 1, 2).Contains(p))
+                {
+                    active = false; // so it ends like for a new player
+                    EvolutionStory.Play();
+                    return;
+                }
             }
             if (dragRow < 0) return;
 
@@ -103,7 +109,8 @@ namespace Bit.World
             for (int i = 0; i < Actions.Length; i++)
                 DrawButton(Button(1, i, Actions.Length), Actions[i].ToString(), character.Action == Actions[i], color);
 
-            DrawButton(Button(2, 0, 1), character.Form.Name + " - choose another", false, color);
+            DrawButton(Button(2, 0, 2), character.Form.Name + " - change", false, color);
+            DrawButton(Button(2, 1, 2), "Story", false, color);
             label.alignment = TextAnchor.MiddleLeft;
         }
 

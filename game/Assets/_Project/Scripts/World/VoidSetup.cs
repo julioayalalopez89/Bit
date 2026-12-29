@@ -48,6 +48,9 @@ namespace Bit.World
             if (Object.FindAnyObjectByType<FormPicker>() == null)
                 new GameObject("FormPicker", typeof(FormPicker)); // opens by itself until a form is chosen
 
+            if (Object.FindAnyObjectByType<EvolutionStory>() == null)
+                new GameObject("EvolutionStory", typeof(EvolutionStory)); // plays after the choice
+
             if (Debug.isDebugBuild && Object.FindAnyObjectByType<BitTestBar>() == null)
                 new GameObject("BitTestBar", typeof(BitTestBar)); // not in the final game
 

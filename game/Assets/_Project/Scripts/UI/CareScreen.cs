@@ -185,6 +185,7 @@ namespace Bit.UI
             Roam();
             if (BitTestBar.Active) return; // the test bar chooses the action
 
+            if (EvolutionStory.TakeEnded()) Say("Help me grow", 4f);
             Greet(keeper);
             if (!WithLight(keeper) && !ComesBack(keeper) && Time.time >= actUntil && !ShowsOff(keeper))
             {

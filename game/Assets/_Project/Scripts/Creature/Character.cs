@@ -202,6 +202,36 @@ namespace Bit.Creature
         // Lights up (or goes dark, below 0) for a moment.
         public void Flash(float amount) => flash = amount;
 
+        // Breaks into bits that fly away, fall and go dark. Only the one in the middle stays. 0 seconds = whole again.
+        public void Break(float seconds)
+        {
+            breakSeconds = seconds;
+            breakStart = Time.time;
+            if (seconds > 0f) waveStart = Time.time; // the rain feels it
+        }
+
+        float breakSeconds, breakStart;
+
+        GlyphInstance[] Broken(GlyphInstance[] body)
+        {
+            float t = Mathf.Clamp01((Time.time - breakStart) / breakSeconds);
+            var all = (GlyphInstance[])body.Clone();
+            if (all.Length > 0) all[0].brightness = Mathf.Max(all[0].brightness, 1.5f * t); // the one that stays
+            for (int i = 1; i < all.Length; i++)
+            {
+                // Different for every bit, but always the same.
+                float a = Mathf.Repeat(i * 0.618034f, 1f), b = Mathf.Repeat(i * 0.754878f, 1f);
+                float u = Mathf.Clamp01((t - a * 0.3f) / 0.7f); // they do not all leave together
+                Vector3 p = all[i].position;
+                Vector3 away = p.sqrMagnitude > 0.0001f ? p.normalized : Vector3.up;
+                p += away * ((0.5f + 2f * b) * u * (2f - u));
+                p.y -= 3f * u * u;
+                all[i].position = p;
+                all[i].brightness *= 1f - u * u;
+            }
+            return all;
+        }
+
         // An opponent: another character that is not the player's.
         public static Character CreateWild(CharacterForm form, int bits, Vector3 home)
         {
@@ -414,6 +444,7 @@ namespace Bit.Creature
                 if (asleep) now[i].brightness *= 0.6f;
             }
             current = now;
+            if (breakSeconds > 0f) now = Broken(now);
             now = IntoTheWall(now);
             if (!wild) TouchTheRain(time);
             if (action == CharacterAction.Call) now = WithSound(now, time);

@@ -45,6 +45,8 @@ Still open: the offline limit (200 bits for now), how bits are earned offline, w
 Game logic stays simple and grid-based (2D). Only the renderer is 3D.
 
 ## The world builds itself
+**Opening story:** after the player chooses a character, it grows in about five seconds to everything it can become, breaks into bits and only one stays. That one bit is where the game starts.
+
 Bit is born in a **void**: no floor, no room, nothing ordinary. Only the floating data field, Bit, and one glowing **orb**.
 
 | Bit stage | World |

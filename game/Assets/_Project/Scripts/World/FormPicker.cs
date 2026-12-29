@@ -15,7 +15,10 @@ namespace Bit.World
         static int closedFrame = -1;
 
         // Still true in the frame it closes, so the tap on "Choose" does not also press what is under it.
-        public static bool IsOpen => open || closedFrame == Time.frameCount;
+        // The story that follows the choice is part of it.
+        public static bool IsOpen => open || EvolutionStory.IsPlaying || closedFrame == Time.frameCount;
+
+        public static void CloseNow() => closedFrame = Time.frameCount;
 
         Character character;
         int index;
@@ -83,9 +86,9 @@ namespace Bit.World
         void Confirm()
         {
             open = false;
-            closedFrame = Time.frameCount;
+            CloseNow();
             if (SoulKeeper.Instance != null) SoulKeeper.Instance.ChooseForm(character.Form.Name);
-            character.ShowSoul();
+            if (!EvolutionStory.Play()) character.ShowSoul();
         }
 
         void Update()

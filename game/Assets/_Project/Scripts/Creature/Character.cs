@@ -221,6 +221,10 @@ namespace Bit.Creature
             return WallSphere.Hit(Camera.main.ScreenPointToRay(screenPoint)) - home;
         }
 
+        // On the Windows desktop every character is green, like the digits of its world. Its own color does not change.
+        static readonly Color DesktopColor = new Color(0.1f, 0.95f, 0.35f);
+        public Color ShownColor => DesktopWindow.On ? DesktopColor : form.Color;
+
         public CharacterForm Form
         {
             get => form;
@@ -228,7 +232,7 @@ namespace Bit.Creature
             {
                 if (value == null || value == form) return;
                 form = value;
-                glyphs.SetLook(form.Color, hueVariation: 0.02f, fadeNear: 20f, fadeFar: 45f, drift: 0f, flipRate: DataField.FlipRate);
+                glyphs.SetLook(ShownColor, hueVariation: 0.02f, fadeNear: 20f, fadeFar: 45f, drift: 0f, flipRate: DataField.FlipRate);
                 if (bits > 0) Bits = bits;
             }
         }
@@ -473,7 +477,7 @@ namespace Bit.Creature
 
             Vector3 center = WallSphere.Bend(transform.position);
             Shader.SetGlobalVector(CenterId, new Vector4(center.x, center.y, center.z, Time.time - waveStart));
-            Color c = form.Color.linear;
+            Color c = ShownColor.linear;
             Shader.SetGlobalVector(TintId, new Vector4(c.r, c.g, c.b, 1f));
         }
 

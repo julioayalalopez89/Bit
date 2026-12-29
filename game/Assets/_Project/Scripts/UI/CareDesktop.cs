@@ -151,7 +151,7 @@ namespace Bit.UI
         void DrawDesktop()
         {
             if (!MenuOpen || character == null) return;
-            Color color = GameUi.ColorOf(character.Form);
+            Color color = character.ShownColor;
             bool news = SoulKeeper.Instance.NewAbility != null;
             for (int i = 0; i < MenuTexts.Length; i++)
                 GameUi.Button(MenuButton(i), i == 1 && news ? "New!" : MenuTexts[i], null, color);

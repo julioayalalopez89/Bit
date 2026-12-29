@@ -25,12 +25,16 @@ namespace Bit.World
             return (c < 0 ? c + columns : c) - columns / 2;
         }
 
+        // On the Windows desktop there is no sphere: the wall stays flat.
+        public static bool Flat => DesktopWindow.On;
+
         // Where the camera has to look to see a place of the flat wall: x = turn, y = up, in degrees.
         public static Vector2 Angles(Vector3 flat) => new Vector2(flat.x, flat.y) * (Mathf.Rad2Deg / Radius);
 
         // From the flat wall to the world. The shader has a copy of this.
         public static Vector3 Bend(Vector3 flat)
         {
+            if (Flat) return flat;
             float turn = flat.x / Radius, rise = flat.y / Radius;
             return Middle + (Radius + flat.z) * new Vector3(Mathf.Sin(turn) * Mathf.Cos(rise), Mathf.Sin(rise), Mathf.Cos(turn) * Mathf.Cos(rise));
         }
@@ -38,6 +42,7 @@ namespace Bit.World
         // The place on the flat wall that a ray from inside the sphere hits.
         public static Vector3 Hit(Ray ray)
         {
+            if (Flat) return ray.origin - ray.direction * (ray.origin.z / ray.direction.z);
             Vector3 from = ray.origin - Middle;
             float along = Vector3.Dot(from, ray.direction);
             float far = -along + Mathf.Sqrt(Mathf.Max(0f, along * along - from.sqrMagnitude + Radius * Radius));

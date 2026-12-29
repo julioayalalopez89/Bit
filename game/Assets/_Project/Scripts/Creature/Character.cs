@@ -304,6 +304,7 @@ namespace Bit.Creature
             {
                 var camera = Camera.main;
                 if (camera == null) return fitSize.x;
+                if (camera.orthographic) return 2f * camera.orthographicSize * camera.aspect;
                 return 2f * WallSphere.Radius * Mathf.Atan(Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) * camera.aspect);
             }
         }

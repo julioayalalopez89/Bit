@@ -61,6 +61,9 @@ Shader "Bit/Glyph"
             // Where that light is, set by DataField.cs. xy: from the middle of the screen, like above. z: size of its bright spot, w: how bright.
             float4 _BitLight;
 
+            // 1 = on the Windows desktop, without a background (see DesktopWindow.cs).
+            float _BitDesktop;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;  // glyph center (same for all 4 corners)
@@ -173,7 +176,22 @@ Shader "Bit/Glyph"
             half4 frag(Varyings i) : SV_Target
             {
                 half a = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).a;
-                return half4(i.color * a, a);
+                if (_BitDesktop < 0.5) return half4(i.color * a, a);
+
+                // Over other programs: a digit as dark as the background of the game is not there at all, and the
+                // others get a dark border, so they can be read over a white window too.
+                float2 pixel = float2(0.7 / 16.0, 0.7 / 8.0);
+                float cell = floor(i.uv.x * 2.0) * 0.5;
+                half border = a;
+                for (int n = 0; n < 8; n++)
+                {
+                    float2 way = float2(cos(n * 0.7854), sin(n * 0.7854));
+                    float2 uv = i.uv + way * pixel;
+                    uv.x = clamp(uv.x, cell + 0.01, cell + 0.49);
+                    border = max(border, SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv).a * 0.8);
+                }
+                half shown = saturate(max(i.color.r, max(i.color.g, i.color.b)) * 3.0);
+                return half4(i.color * a, border * shown);
             }
             ENDHLSL
         }

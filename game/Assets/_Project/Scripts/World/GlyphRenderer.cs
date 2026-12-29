@@ -161,7 +161,7 @@ namespace Bit.World
             material.SetFloat(DriftId, drift);
             material.SetFloat(FlipRateId, flipRate);
             material.SetFloat(LeastLightId, LeastLight);
-            material.SetFloat(SphereId, OnSphere ? WallSphere.Radius : 0f);
+            material.SetFloat(SphereId, OnSphere && !WallSphere.Flat ? WallSphere.Radius : 0f);
 
             var rp = new RenderParams(material)
             {

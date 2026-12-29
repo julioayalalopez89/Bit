@@ -20,7 +20,7 @@ namespace Bit.World
         void Update()
         {
             var kb = Keyboard.current;
-            if (kb == null || !kb.escapeKey.wasPressedThisFrame) return;
+            if (kb == null || !kb.escapeKey.wasPressedThisFrame || DesktopWindow.On) return;
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else

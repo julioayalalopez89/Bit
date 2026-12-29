@@ -74,7 +74,7 @@ namespace Bit.UI
                 now[i] = new GlyphInstance
                 {
                     position = new Vector3(c * cell, r * cell, 0f),
-                    size = cell * 1.15f * Mathf.Cos(r * cell / WallSphere.Radius),
+                    size = cell * 1.15f * (WallSphere.Flat ? 1f : Mathf.Cos(r * cell / WallSphere.Radius)),
                     glyph = DataField.DigitAt(c, r),
                     brightness = 1.5f * Mathf.Clamp01(lit),
                     phase = DataField.PhaseAt(c, r),
@@ -131,7 +131,7 @@ namespace Bit.UI
         }
 
         // How far above the middle of the view a height of the screen is on the wall (pixels, y down).
-        static float UpAt(Camera cam, float y) =>
+        static float UpAt(Camera cam, float y) => cam.orthographic ? (1f - 2f * y / Screen.height) * cam.orthographicSize :
             WallSphere.Radius * Mathf.Atan((1f - 2f * y / Screen.height) * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
     }
 }

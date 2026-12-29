@@ -25,6 +25,6 @@ namespace Bit.UI
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Restart() => Go(Screens.Home); // the editor can keep static values between plays
+        static void Restart() => Go(DesktopWindow.StartsAtMap ? Screens.Map : Screens.Home); // the editor can keep static values between plays
     }
 }

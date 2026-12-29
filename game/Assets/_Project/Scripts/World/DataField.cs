@@ -57,6 +57,7 @@ namespace Bit.World
 
         void Start()
         {
+            if (DesktopWindow.On) { enabled = false; return; } // no wall there
             for (int i = 0; i < Parts; i++)
             {
                 parts[i] = new GameObject("Wall " + i, typeof(GlyphRenderer)).GetComponent<GlyphRenderer>();

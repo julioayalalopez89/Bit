@@ -40,7 +40,8 @@ namespace Bit.UI
         static Rect FightButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 2, 4);
         static Rect EditButton => GameUi.Cell(ButtonsTop, GameUi.Unit * 1.5f, 3, 4);
 
-        static Rect SmallButton(int i) => GameUi.Cell(ButtonsTop - GameUi.Unit * 2f, GameUi.Unit * 0.9f, i, 3);
+        static Rect SmallButton(int i) => GameUi.Cell(ButtonsTop - GameUi.Unit * 2f, GameUi.Unit * 0.9f, i, DesktopWindow.CanOpen ? 4 : 3);
+        static Rect DesktopButton => SmallButton(3); // only in the built Windows game
         static Rect MapButton => SmallButton(1);
         static Rect CenterButton => SmallButton(2);
 
@@ -50,7 +51,7 @@ namespace Bit.UI
         public static bool Covers(Vector2 p)
         {
             p.y = Screen.height - p.y;
-            return GameScreen.Current == Screens.Home && (p.y >= ButtonsTop || CenterButton.Contains(p) || LightButton.Contains(p) || MapButton.Contains(p));
+            return GameScreen.Current == Screens.Home && (p.y >= ButtonsTop || CenterButton.Contains(p) || LightButton.Contains(p) || MapButton.Contains(p) || DesktopWindow.CanOpen && DesktopButton.Contains(p));
         }
 
         void Awake()
@@ -179,6 +180,7 @@ namespace Bit.UI
             var keeper = SoulKeeper.Instance;
             if (GameScreen.InGame) elsewhere = true;
             if (!GameScreen.Is(Screens.Home) || keeper == null || keeper.Soul == null || character == null) return;
+            if (DesktopWindow.On) { OnDesktop(keeper); return; }
             SeeChange(keeper.Soul.Bits);
             Roam();
             if (BitTestBar.Active) return; // the test bar chooses the action
@@ -195,6 +197,7 @@ namespace Bit.UI
             if (CenterButton.Contains(p) || asks && !OrbitCamera.SeesCharacter) OrbitCamera.Center(); // so the player sees what it answers
             if (LightButton.Contains(p)) Flashlight.Toggle();
             else if (MapButton.Contains(p)) Leave(Screens.Map);
+            else if (DesktopWindow.CanOpen && DesktopButton.Contains(p)) DesktopWindow.Open();
             else if (FeedButton.Contains(p)) Feed();
             else if (EditButton.Contains(p)) Leave(Screens.Edit);
             else if (PlayButton.Contains(p))
@@ -245,6 +248,7 @@ namespace Bit.UI
             var keeper = SoulKeeper.Instance;
             if (!GameUi.Drawing || GameScreen.Current != Screens.Home || FormPicker.IsOpen) return;
             if (keeper == null || keeper.Soul == null || character == null) return;
+            if (DesktopWindow.On) { DrawDesktop(); return; }
 
             var soul = keeper.Soul;
             Color color = GameUi.ColorOf(character.Form);
@@ -269,6 +273,7 @@ namespace Bit.UI
             GameUi.Button(CenterButton, center, null, color, on: !OrbitCamera.SeesCharacter);
             GameUi.Button(LightButton, "Light", null, color, on: Flashlight.Lit);
             GameUi.Button(MapButton, keeper.NewAbility != null ? "New!" : "Map", null, color, on: keeper.NewAbility != null);
+            if (DesktopWindow.CanOpen) GameUi.Button(DesktopButton, "Desktop", null, color, on: false);
             GameUi.Button(FeedButton, "Feed", "offer it food", color);
             GameUi.Button(PlayButton, "Play", "catch falling bits", color);
             GameUi.Button(FightButton, "Fight", "win more bits", color);

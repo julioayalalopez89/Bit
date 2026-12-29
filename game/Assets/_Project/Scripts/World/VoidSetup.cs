@@ -21,7 +21,9 @@ namespace Bit.World
         {
             if (Object.FindAnyObjectByType<SoulKeeper>() == null) return; // not a scene where the character lives
 
-            if (Object.FindAnyObjectByType<Orb>() == null)
+            var orb = Object.FindAnyObjectByType<Orb>();
+            if (DesktopWindow.On) { if (orb != null) orb.gameObject.SetActive(false); }
+            else if (orb == null)
                 new GameObject("Orb", typeof(Orb)).transform.position = OrbPosition;
 
             Main = Object.FindAnyObjectByType<Character>();
@@ -33,6 +35,12 @@ namespace Bit.World
 
             if (Object.FindAnyObjectByType<CareScreen>() == null)
                 new GameObject("GameScreens", typeof(CareScreen), typeof(PlayScreen), typeof(FightScreen), typeof(EditScreen), typeof(MapScreen));
+
+            if (DesktopWindow.On)
+            {
+                new GameObject("DesktopWindow", typeof(DesktopWindow));
+                return; // only the character
+            }
 
             if (Object.FindAnyObjectByType<Flashlight>() == null)
                 new GameObject("Flashlight", typeof(Flashlight));
